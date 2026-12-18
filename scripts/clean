@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ -f settings.gradle.kts && -f scripts/dev && -f scripts/local ]] || exit 1
+paths=(build .gradle .kotlin .intellijPlatform)
+case "${1:-}" in
+  --all) paths+=(.dev) ;;
+  "") ;;
+  *) echo 'Usage: scripts/clean [--all]' >&2; exit 2 ;;
+esac
+printf 'Remove from %s: %s\n' "$PWD" "${paths[*]}"
+read -r -p 'Stop builds and sandbox first. Type clean to confirm: ' answer
+[[ "$answer" == clean ]] || exit 1
+rm -rf -- "${paths[@]}"

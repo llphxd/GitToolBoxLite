@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ide="${IDEA_HOME:-/Applications/IntelliJ IDEA.app}/Contents"
+export JAVA_HOME="$ide/jbr/Contents/Home"
+export TMPDIR="$PWD/.dev/tmp"
+out="$PWD/build/local"
+mkdir -p "$TMPDIR" "$out/GitToolBoxLite/lib"
+cp=$(printf '%s:' "$ide"/lib/*.jar "$ide"/plugins/vcs-git/lib/*.jar "$ide"/plugins/platform-vcs-plugin/lib/modules/*.jar)
+compiler="$ide/plugins/Kotlin/kotlinc/bin/kotlinc"
+jar="$out/GitToolBoxLite/lib/GitToolBoxLite.jar"
+"$compiler" -J-Djava.io.tmpdir="$TMPDIR" -jvm-target 21 -classpath "${cp%:}" src/main/kotlin -d "$jar"
+(cd src/main/resources && zip -qr "$jar" META-INF messages)
+zip -q "$jar" LICENSE
+"$compiler" -J-Djava.io.tmpdir="$TMPDIR" -jvm-target 21 -classpath "$jar" src/test/kotlin -d "$out/tests.jar"
+"$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt
+(cd "$out" && zip -q -FS GitToolBoxLite.zip GitToolBoxLite/lib/GitToolBoxLite.jar)
+fixture=$(mktemp -d "$TMPDIR/blame.XXXXXXXX")
+trap 'rm -rf -- "$fixture"' EXIT
+(
+  cd "$fixture"
+  git init -q -b main
+  printf 'first\nsecond\n' > 'sample file'
+  git add 'sample file'
+  git -c user.name=Tester -c user.email=tester@example.invalid -c commit.gpgSign=false -c core.hooksPath=/dev/null commit -qm 'initial test'
+  query() { git --no-pager blame --line-porcelain -L 2,2 -- 'sample file'; }
+  query > before.txt
+  printf 'first\nchanged\n' > 'sample file'
+  query > after.txt
+  "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt before.txt after.txt
+  status_headers() {
+    git --no-optional-locks status --porcelain=v2 --branch --ahead-behind --untracked-files=no -- ':(top,literal).git/HEAD'
+  }
+  export GIT_AUTHOR_NAME=Tester GIT_COMMITTER_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_EMAIL=test@example.invalid
+  git config core.hooksPath /dev/null
+  git config commit.gpgSign false
+  status_headers > untracked-branch.txt
+  git branch upstream
+  git branch --set-upstream-to=upstream --quiet
+  status_headers > synced.txt
+  git switch -q upstream
+  git commit --allow-empty -qm upstream1
+  git commit --allow-empty -qm upstream2
+  git switch -q main
+  git commit --allow-empty -qm local
+  status_headers > diverged.txt
+  git switch --detach -q
+  status_headers > detached.txt
+  "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt untracked-branch.txt synced.txt diverged.txt detached.txt
+)

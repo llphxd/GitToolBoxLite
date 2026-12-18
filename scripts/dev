@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export GRADLE_USER_HOME="$PWD/.dev/gradle-home"
+export IDEA_HOME="${IDEA_HOME:-/Applications/IntelliJ IDEA.app}"
+if [[ -x "$IDEA_HOME/Contents/jbr/Contents/Home/bin/javac" ]]; then
+  export JAVA_HOME="$IDEA_HOME/Contents/jbr/Contents/Home"
+fi
+mkdir -p .dev/tmp
+export TMPDIR="$PWD/.dev/tmp"
+exec ./gradlew "-Djava.io.tmpdir=$TMPDIR" "$@"

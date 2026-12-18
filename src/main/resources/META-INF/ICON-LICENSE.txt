@@ -1,0 +1,7 @@
+GitToolBoxLite H1 icon (pluginIcon.svg)
+Adapted from "Git Logo" by Jason Long, https://git-scm.com/community/logos
+The original and this adaptation are licensed under CC BY 3.0.
+https://creativecommons.org/licenses/by/3.0/
+
+The branch graphic was redrawn as a lightning bolt with two ring-shaped nodes.
+This independent plugin is not endorsed by the Git project.

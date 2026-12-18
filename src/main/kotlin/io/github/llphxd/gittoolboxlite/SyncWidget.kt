@@ -1,0 +1,105 @@
+package io.github.llphxd.gittoolboxlite
+
+import com.intellij.execution.ExecutionException
+import com.intellij.execution.configurations.GeneralCommandLine
+import com.intellij.execution.process.CapturingProcessHandler
+import com.intellij.ide.trustedProjects.TrustedProjects
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.FileEditorManagerEvent
+import com.intellij.openapi.fileEditor.FileEditorManagerListener
+import com.intellij.openapi.progress.EmptyProgressIndicator
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.wm.*
+import com.intellij.util.Consumer
+import git4idea.repo.GitRepository
+import git4idea.repo.GitRepositoryChangeListener
+import java.awt.event.MouseEvent
+import javax.swing.Timer
+
+private const val ID = "GitToolBoxLite.Sync"
+
+class SyncFactory : StatusBarWidgetFactory {
+    override fun getId() = ID
+    override fun getDisplayName() = "GitToolBoxLite"
+    override fun createWidget(project: Project) = SyncWidget(project)
+}
+
+class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidget.TextPresentation {
+    private val app = ApplicationManager.getApplication()
+    private var bar: StatusBar? = null
+    private var value = ""
+    private var tip = ""
+    private var running: EmptyProgressIndicator? = null
+    private val timer = Timer(250) { request() }.apply { isRepeats = false }
+
+    override fun ID() = ID
+    override fun getPresentation() = this
+    override fun getText() = value
+    override fun getTooltipText() = tip
+    override fun getAlignment() = 0.5f
+    override fun getClickConsumer() = Consumer<MouseEvent> { refresh() }
+
+    override fun install(statusBar: StatusBar) {
+        bar = statusBar
+        val bus = project.messageBus.connect(this)
+        bus.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
+            override fun selectionChanged(event: FileEditorManagerEvent) = refresh()
+        })
+        bus.subscribe(GitRepository.GIT_REPO_CHANGE, GitRepositoryChangeListener { app.invokeLater { refresh() } })
+        app.messageBus.connect(this).subscribe(settingsChanged, SettingsListener { refresh() })
+        refresh()
+    }
+
+    private fun refresh() {
+        timer.stop()
+        running?.cancel()
+        running = null
+        if (bar == null || project.isDisposed) return
+        if (options().status && TrustedProjects.isProjectTrusted(project)) timer.restart()
+        else publish(null)
+    }
+
+    private fun request() {
+        if (bar == null || project.isDisposed) return
+        val file = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()
+        val dir = if (file == null) project.basePath else file.takeIf { it.isInLocalFileSystem }?.parent?.path
+        if (dir == null) return publish(null)
+        val indicator = EmptyProgressIndicator()
+        running = indicator
+        app.executeOnPooledThread {
+            val result = readSync(dir, indicator)
+            app.invokeLater {
+                if (running === indicator && !project.isDisposed) publish(result)
+            }
+        }
+    }
+
+    private fun publish(sync: Sync?) {
+        value = sync?.display().orEmpty()
+        tip = sync?.let { it.branch + " · " + (if (it.counts != null)
+            msg("ahead", it.counts.first, it.counts.second) else msg(it.reason)) + " · " + msg("refresh") }.orEmpty()
+        bar?.updateWidget(ID)
+    }
+
+    override fun dispose() {
+        bar = null
+        timer.stop()
+        running?.cancel()
+        running = null
+    }
+}
+
+fun readSync(dir: String, indicator: EmptyProgressIndicator): Sync? {
+    indicator.checkCanceled()
+    // Limit status to a nonexistent path so Git only needs to report branch headers.
+    val command = GeneralCommandLine("git", "--no-optional-locks", "status", "--porcelain=v2",
+        "--branch", "--ahead-behind", "--untracked-files=no", "--", ":(top,literal).git/HEAD")
+        .withWorkDirectory(dir).withCharset(Charsets.UTF_8)
+    return try {
+        val result = CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 5000, true)
+        if (result.exitCode == 0 && !result.isTimeout) parseSync(result.stdout) else null
+    } catch (_: ExecutionException) {
+        null
+    }
+}

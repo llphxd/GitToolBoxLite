@@ -1,0 +1,9 @@
+/.dev/
+/.gradle/
+/.kotlin/
+/.idea/
+/.intellijPlatform/
+/build/
+/out/
+*.iml
+.DS_Store

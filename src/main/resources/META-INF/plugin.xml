@@ -1,0 +1,22 @@
+<idea-plugin>
+    <id>io.github.llphxd.gittoolboxlite</id>
+    <name>GitToolBoxLite</name>
+    <vendor>llphxd</vendor>
+    <version>0.2.0-dev</version>
+    <idea-version since-build="263" until-build="263.*"/>
+    <resource-bundle>messages.LiteBundle</resource-bundle>
+    <description><![CDATA[Inline Git blame and branch ahead/behind counts.<br/>行尾提交信息与分支领先、落后数量。]]></description>
+    <depends>com.intellij.modules.platform</depends>
+    <depends>Git4Idea</depends>
+    <extensions defaultExtensionNs="com.intellij">
+        <projectConfigurable parentId="project.propVCSSupport.Mappings" id="GitToolBoxLite.Settings" displayName="GitToolBoxLite"
+            instance="io.github.llphxd.gittoolboxlite.LiteConfigurable"/>
+        <statusBarWidgetFactory id="GitToolBoxLite.Sync" implementation="io.github.llphxd.gittoolboxlite.SyncFactory"/>
+        <editorFactoryListener implementation="io.github.llphxd.gittoolboxlite.InlineListener"/>
+    </extensions>
+    <actions>
+        <action id="GitToolBoxLite.ShowLine" class="io.github.llphxd.gittoolboxlite.ShowLine">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

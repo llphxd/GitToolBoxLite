@@ -1,0 +1,80 @@
+package io.github.llphxd.gittoolboxlite
+
+import com.intellij.DynamicBundle
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.*
+import com.intellij.openapi.options.Configurable
+import com.intellij.ui.TitledSeparator
+import com.intellij.ui.components.JBCheckBox
+import com.intellij.ui.components.JBLabel
+import com.intellij.util.messages.Topic
+import com.intellij.util.ui.FormBuilder
+import javax.swing.JComponent
+import javax.swing.JSpinner
+import javax.swing.SpinnerNumberModel
+
+private object Messages : DynamicBundle(Messages::class.java, "messages.LiteBundle")
+fun msg(key: String, vararg args: Any) = Messages.getMessage(key, *args)
+
+data class Options(var inline: Boolean = true, var delay: Int = 200,
+                   var hash: Boolean = true, var status: Boolean = true)
+
+fun interface SettingsListener {
+    fun changed()
+}
+
+val settingsChanged = Topic.create("GitToolBoxLite settings", SettingsListener::class.java)
+
+@Service(Service.Level.APP)
+@State(name = "GitToolBoxLite", storages = [Storage("GitToolBoxLite.xml")])
+class LiteSettings : PersistentStateComponent<Options> {
+    @Volatile private var value = Options()
+    override fun getState() = value
+    override fun loadState(state: Options) {
+        value = state.copy(delay = state.delay.coerceIn(50, 2000))
+    }
+}
+
+internal fun options() = service<LiteSettings>().state
+
+class LiteConfigurable : Configurable {
+    private val enabled = JBCheckBox(msg("enable"))
+    private val hash = JBCheckBox(msg("hash"))
+    private val delay = JSpinner(SpinnerNumberModel(200, 50, 2000, 50))
+    private val status = JBCheckBox(msg("show.status"))
+
+    override fun getDisplayName() = "GitToolBoxLite"
+    override fun createComponent(): JComponent {
+        enabled.addItemListener { updateControls() }
+        reset()
+        return FormBuilder.createFormBuilder()
+            .addComponent(TitledSeparator(msg("inline")))
+            .addComponent(enabled)
+            .addComponent(hash)
+            .addLabeledComponent(msg("delay"), delay)
+            .addComponent(TitledSeparator(msg("status")), 18)
+            .addComponent(status)
+            .addComponent(JBLabel(msg("hint")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
+            .addComponentFillVertically(javax.swing.JPanel(), 0).panel
+    }
+
+    private fun updateControls() {
+        hash.isEnabled = enabled.isSelected
+        delay.isEnabled = enabled.isSelected
+    }
+
+    private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected)
+    override fun isModified() = selection() != options()
+    override fun reset() {
+        val value = options()
+        enabled.isSelected = value.inline
+        hash.isSelected = value.hash
+        delay.value = value.delay
+        status.isSelected = value.status
+        updateControls()
+    }
+    override fun apply() {
+        service<LiteSettings>().loadState(selection())
+        ApplicationManager.getApplication().messageBus.syncPublisher(settingsChanged).changed()
+    }
+}
