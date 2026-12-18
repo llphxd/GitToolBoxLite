@@ -12,7 +12,7 @@ jar="$out/GitToolBoxLite/lib/GitToolBoxLite.jar"
 "$compiler" -J-Djava.io.tmpdir="$TMPDIR" -jvm-target 21 -classpath "${cp%:}" src/main/kotlin -d "$jar"
 (cd src/main/resources && zip -qr "$jar" META-INF messages)
 zip -q "$jar" LICENSE
-"$compiler" -J-Djava.io.tmpdir="$TMPDIR" -jvm-target 21 -classpath "$jar" src/test/kotlin -d "$out/tests.jar"
+"$compiler" -J-Djava.io.tmpdir="$TMPDIR" -jvm-target 21 -Xfriend-paths="$jar" -classpath "$jar" src/test/kotlin -d "$out/tests.jar"
 "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt
 (cd "$out" && zip -q -FS GitToolBoxLite.zip GitToolBoxLite/lib/GitToolBoxLite.jar)
 fixture=$(mktemp -d "$TMPDIR/blame.XXXXXXXX")

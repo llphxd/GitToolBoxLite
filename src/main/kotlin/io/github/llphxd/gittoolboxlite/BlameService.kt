@@ -17,6 +17,7 @@ class BlameService(private val project: Project) : Disposable {
     private val pool = AppExecutorUtil.createBoundedApplicationPoolExecutor("GitToolBoxLite.Blame", 2)
     private val cache = LineCache<Blame>(2048)
     private val misses = LineCache<Boolean>(128, 5_000_000_000L)
+    internal val details = TimedCache<CommitKey, CommitDetails>(64)
     private val pending = mutableMapOf<Block, Request>()
 
     private data class Block(val file: LineKey, val range: IntRange)
@@ -34,6 +35,7 @@ class BlameService(private val project: Project) : Disposable {
     private fun invalidate() {
         cache.clear()
         misses.clear()
+        details.clear()
         pending.values.forEach { it.indicator.cancel() }
         pending.clear()
     }

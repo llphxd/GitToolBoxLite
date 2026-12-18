@@ -53,7 +53,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
         }
         group.addSeparator()
         if (current.reason != "detached") {
-            group.add(DumbAwareAction.create(msg("copy.branch")) { copyText(current.branch) })
+            group.add(DumbAwareAction.create(msg("copy.branch")) { if (state === current) copyText(current.branch) })
         }
         group.add(DumbAwareAction.create(msg("refresh")) { refresh() })
         group.add(DumbAwareAction.create(msg("settings")) {
@@ -77,7 +77,10 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
         bar = statusBar
         val bus = project.messageBus.connect(this)
         bus.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
-            override fun selectionChanged(event: FileEditorManagerEvent) = refresh()
+            override fun selectionChanged(event: FileEditorManagerEvent) {
+                publish(null)
+                refresh()
+            }
         })
         bus.subscribe(GitRepository.GIT_REPO_CHANGE, GitRepositoryChangeListener { app.invokeLater { refresh() } })
         app.messageBus.connect(this).subscribe(settingsChanged, SettingsListener { refresh() })
@@ -117,6 +120,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
     }
 
     override fun dispose() {
+        state = null
         bar = null
         timer.stop()
         running?.cancel()

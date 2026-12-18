@@ -78,6 +78,21 @@ fun main(args: Array<String>) {
     check(keys.first().isNotEmpty() && keys.first() == keys.last())
     println("6 display, branch and localization checks passed")
     var nanos = 0L
+    val details = TimedCache<CommitKey, CommitDetails>(64) { nanos }
+    val commit = CommitKey("one", sha)
+    val message = CommitDetails("subject", "https://github.com/team/tool/commit/$sha")
+    details[commit] = message
+    check(details[commit.copy()] == message)
+    check(details[commit.copy(directory = "two")] == null)
+    check(details[commit.copy(hash = "b".repeat(40))] == null)
+    nanos += 29_999_999_999L
+    check(details[commit] == message)
+    nanos++
+    check(details[commit] == null)
+    details[commit] = message
+    details.clear()
+    check(details[commit] == null)
+    println("6 commit detail cache checks passed")
     val cache = LineCache<String>(2) { nanos }
     val key = LineKey("a", 3, 1)
     cache[key] = "first"

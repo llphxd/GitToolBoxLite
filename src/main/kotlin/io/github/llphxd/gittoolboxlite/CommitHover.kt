@@ -6,6 +6,8 @@ import com.intellij.execution.process.CapturingProcessHandler
 import com.intellij.ide.BrowserUtil
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.service
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.Inlay
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -30,6 +32,9 @@ import javax.swing.*
 
 internal fun copyText(text: String) = CopyPasteManager.getInstance().setContents(StringSelection(text))
 
+internal data class CommitKey(val directory: String, val hash: String)
+internal data class CommitDetails(val body: String, val url: String?)
+
 internal class CommitHover(private val editor: Editor, private val project: Project) : MouseAdapter() {
     private val component = editor.contentComponent
     private var target: Inlay<*>? = null
@@ -42,6 +47,7 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
     }.apply { isRepeats = false }
 
     fun attach(inlay: Inlay<*>, info: Blame) {
+        delay.initialDelay = options().hoverDelay
         target = inlay
         commit = info
         component.addMouseMotionListener(this)
@@ -89,6 +95,12 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
         val info = commit ?: return
         val file = FileDocumentManager.getInstance().getFile(editor.document) ?: return
         val dir = file.parent?.path ?: return
+        val cache = project.service<BlameService>().details
+        val key = CommitKey(dir, info.hash)
+        cache[key]?.let {
+            showDetails(info, file, it)
+            return
+        }
         val indicator = EmptyProgressIndicator()
         loading = indicator
         val app = ApplicationManager.getApplication()
@@ -109,40 +121,49 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
                 if (loading !== indicator) return@invokeLater
                 loading = null
                 if (!active() || !file.isValid || file.parent?.path != dir) return@invokeLater
-                val bounds = target?.bounds ?: return@invokeLater
-                val content = JPanel(BorderLayout(0, 8)).apply { border = JBUI.Borders.empty(12) }
-                val title = info.render("{author}   ·   {date_slash}   ·   {hash}", "", true, false)
-                content.add(JBLabel().apply {
-                    putClientProperty("html.disable", true)
-                    text = title.take(100)
-                }, BorderLayout.NORTH)
-                val text = JBTextArea(body.orEmpty().ifBlank { info.summary }, 4, 36).apply {
-                    lineWrap = true
-                    wrapStyleWord = true
-                    isEditable = false
-                    isFocusable = false
-                    caretPosition = 0
-                }
-                content.add(JBScrollPane(text), BorderLayout.CENTER)
-                val buttons = JPanel(FlowLayout(FlowLayout.LEADING, 4, 0))
-                fun button(key: String, action: () -> Unit) {
-                    buttons.add(JButton(msg(key)).apply {
-                        isFocusable = false
-                        addActionListener { dismiss(); action() }
-                    })
-                }
-                button("copy.hash") { copyText(info.hash) }
-                button("changes") { GitUtil.showSubmittedFiles(project, info.hash, file, false, false) }
-                if (url != null) button("github") { BrowserUtil.browse(url) }
-                content.add(buttons, BorderLayout.SOUTH)
-                content.addMouseListener(object : MouseAdapter() {
-                    override fun mouseExited(e: MouseEvent) { leave.restart() }
-                })
-                popup = JBPopupFactory.getInstance().createComponentPopupBuilder(content, null)
-                    .setFocusable(false).setRequestFocus(false).setCancelOnClickOutside(true)
-                    .setCancelOnWindowDeactivation(true).createPopup()
-                popup?.show(RelativePoint(component, Point(bounds.x, bounds.y + bounds.height + 2)))
+                val details = CommitDetails(body.orEmpty().ifBlank { info.summary }, url)
+                if (body != null) cache[key] = details
+                showDetails(info, file, details)
             }
         }
+    }
+
+    private fun showDetails(info: Blame, file: VirtualFile, details: CommitDetails) {
+        val bounds = target?.bounds ?: return
+        val content = JPanel(BorderLayout(0, 8)).apply { border = JBUI.Borders.empty(12) }
+        val title = info.render("{author}   ·   {date_slash}   ·   {hash}", "", true, false)
+        content.add(JBLabel().apply {
+            putClientProperty("html.disable", true)
+            text = title.take(100)
+        }, BorderLayout.NORTH)
+        val text = JBTextArea(details.body, 4, 36).apply {
+            lineWrap = true
+            wrapStyleWord = true
+            isEditable = false
+            isFocusable = false
+            caretPosition = 0
+        }
+        content.add(JBScrollPane(text), BorderLayout.CENTER)
+        val buttons = JPanel(FlowLayout(FlowLayout.LEADING, 4, 0))
+        fun button(key: String, action: () -> Unit) {
+            buttons.add(JButton(msg(key)).apply {
+                isFocusable = false
+                addActionListener {
+                    dismiss()
+                    if (active() && commit === info && file.isValid) action()
+                }
+            })
+        }
+        button("copy.hash") { copyText(info.hash) }
+        button("changes") { GitUtil.showSubmittedFiles(project, info.hash, file, false, false) }
+        details.url?.let { url -> button("github") { BrowserUtil.browse(url) } }
+        content.add(buttons, BorderLayout.SOUTH)
+        content.addMouseListener(object : MouseAdapter() {
+            override fun mouseExited(e: MouseEvent) { leave.restart() }
+        })
+        popup = JBPopupFactory.getInstance().createComponentPopupBuilder(content, null)
+            .setFocusable(false).setRequestFocus(false).setCancelOnClickOutside(true)
+            .setCancelOnWindowDeactivation(true).createPopup()
+        popup?.show(RelativePoint(component, Point(bounds.x, bounds.y + bounds.height + 2)))
     }
 }
