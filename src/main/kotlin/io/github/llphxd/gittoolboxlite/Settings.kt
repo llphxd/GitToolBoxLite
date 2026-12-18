@@ -13,6 +13,7 @@ import java.awt.Color
 import java.awt.FlowLayout
 import javax.swing.JButton
 import javax.swing.JPanel
+import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBTextField
@@ -101,6 +102,31 @@ class LiteConfigurable : Configurable {
     private val sample = Blame("Alex", msg("example"), "a3f8c921", java.time.Instant.now().epochSecond - 7200)
     private val template = JBTextField(32).apply { emptyText.text = DEFAULT_FORMAT }
     private val hash = JBCheckBox(msg("hash"))
+    private val presets = listOf(
+        "preset.default" to "",
+        "preset.compact" to "{author} • {message}",
+        "preset.detail" to "{author}, {date_slash} • {hash} • {message}",
+        "preset.relative" to "{author}, {time_ago} • {message}"
+    ).map { (key, format) ->
+        ActionLink(msg(key)) {
+            if (format.isEmpty()) hash.isSelected = false
+            template.text = format
+            template.requestFocusInWindow()
+            template.caretPosition = format.length
+        }
+    }
+    private val variables = listOf("author", "date_slash", "date", "time_ago", "hash", "message").map { name ->
+        ActionLink("{$name}") {
+            template.replaceSelection("{$name}")
+            template.requestFocusInWindow()
+        }
+    }
+
+    private fun links(key: String, items: List<ActionLink>) = JPanel(FlowLayout(FlowLayout.LEADING, 8, 0)).apply {
+        add(JBLabel(msg(key)))
+        items.forEach { add(it) }
+    }
+
     private val delay = JSpinner(SpinnerNumberModel(200, 50, 2000, 50))
     private val status = JBCheckBox(msg("show.status"))
 
@@ -120,8 +146,9 @@ class LiteConfigurable : Configurable {
             .addComponent(enabled)
             .addComponent(hover)
             .addLabeledComponent(msg("hover.delay"), hoverDelay)
+            .addComponent(links("presets", presets))
             .addLabeledComponent(msg("template"), template)
-            .addComponent(JBLabel(msg("variables")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
+            .addComponent(links("variables", variables))
             .addComponent(JPanel(FlowLayout(FlowLayout.LEADING, 6, 0)).apply {
                 for ((part, panel) in colors) {
                     add(JBLabel(msg("color." + part.name.lowercase())).apply { labelFor = panel })
@@ -145,6 +172,8 @@ class LiteConfigurable : Configurable {
         preview.font = EditorColorsManager.getInstance().globalScheme.getFont(EditorFontType.ITALIC)
         preview.repaint()
         colors.values.forEach { it.isEnabled = enabled.isSelected }
+        presets.forEach { it.isEnabled = enabled.isSelected }
+        variables.forEach { it.isEnabled = enabled.isSelected }
         restore.isEnabled = enabled.isSelected
         hover.isEnabled = enabled.isSelected
         hoverDelay.isEnabled = enabled.isSelected && hover.isSelected

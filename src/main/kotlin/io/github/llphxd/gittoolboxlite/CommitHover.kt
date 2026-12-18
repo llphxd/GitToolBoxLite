@@ -33,7 +33,7 @@ import javax.swing.*
 internal fun copyText(text: String) = CopyPasteManager.getInstance().setContents(StringSelection(text))
 
 internal data class CommitKey(val directory: String, val hash: String)
-internal data class CommitDetails(val body: String, val url: String?)
+internal data class CommitDetails(val body: String, val link: CommitLink?)
 
 internal class CommitHover(private val editor: Editor, private val project: Project) : MouseAdapter() {
     private val component = editor.contentComponent
@@ -116,12 +116,12 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
                 } catch (_: ExecutionException) { null }
             }
             val body = git("show", "-s", "--no-show-signature", "--format=%B", info.hash)?.take(4096)
-            val url = git("remote", "get-url", "origin")?.let { githubCommit(it, info.hash) }
+            val link = git("remote", "get-url", "origin")?.let { commitLink(it, info.hash) }
             app.invokeLater {
                 if (loading !== indicator) return@invokeLater
                 loading = null
                 if (!active() || !file.isValid || file.parent?.path != dir) return@invokeLater
-                val details = CommitDetails(body.orEmpty().ifBlank { info.summary }, url)
+                val details = CommitDetails(body.orEmpty().ifBlank { info.summary }, link)
                 if (body != null) cache[key] = details
                 showDetails(info, file, details)
             }
@@ -145,8 +145,8 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
         }
         content.add(JBScrollPane(text), BorderLayout.CENTER)
         val buttons = JPanel(FlowLayout(FlowLayout.LEADING, 4, 0))
-        fun button(key: String, action: () -> Unit) {
-            buttons.add(JButton(msg(key)).apply {
+        fun button(key: String, vararg args: String, action: () -> Unit) {
+            buttons.add(JButton(msg(key, *args)).apply {
                 isFocusable = false
                 addActionListener {
                     dismiss()
@@ -156,7 +156,8 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
         }
         button("copy.hash") { copyText(info.hash) }
         button("changes") { GitUtil.showSubmittedFiles(project, info.hash, file, false, false) }
-        details.url?.let { url -> button("github") { BrowserUtil.browse(url) } }
+        button("history") { showLineHistory(editor) }
+        details.link?.let { link -> button("open.commit", link.provider) { BrowserUtil.browse(link.url) } }
         content.add(buttons, BorderLayout.SOUTH)
         content.addMouseListener(object : MouseAdapter() {
             override fun mouseExited(e: MouseEvent) { leave.restart() }

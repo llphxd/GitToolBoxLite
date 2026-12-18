@@ -3,6 +3,21 @@ package io.github.llphxd.gittoolboxlite
 private fun parseBlame(output: String) = parseBlock(output).values.firstOrNull()
 
 fun main(args: Array<String>) {
+    if (args.contentEquals(arrayOf("--history"))) {
+        fun git(vararg args: String): String {
+            val process = ProcessBuilder("git", "-c", "core.quotePath=false", *args).start()
+            check(process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0)
+            return process.inputStream.bufferedReader().readText()
+        }
+        val start = historyStart(git("-C", "sub", "blame", "--porcelain", "-L", "3,3", "--", "示例 file"))!!
+        check(start.line == 2 && start.path == "sub/示例 file")
+        val entries = parseHistory(git(*start.logArgs().toTypedArray()))
+        check(entries.map { it.summary } == listOf("修改一行", "初始版本"))
+        check(entries.first().hash == start.hash)
+        check(historyStart(git("-C", "sub", "blame", "--porcelain", "-L", "1,1", "--", "示例 file")) == null)
+        println("4 Git line history checks passed")
+        return
+    }
     if (args.size == 1) {
         val lines = parseBlock(java.io.File(args[0]).readText())
         check(lines.keys.toList() == listOf(0, 1, 2))
@@ -69,13 +84,30 @@ fun main(args: Array<String>) {
     println("7 inline style checks passed")
     val sha = "a".repeat(40)
     for (url in listOf("https://github.com/team/tool.git", "git@github.com:team/tool.git", "ssh://git@github.com/team/tool")) {
-        check(githubCommit(url, sha) == "https://github.com/team/tool/commit/$sha")
+        check(commitLink(url, sha)?.url == "https://github.com/team/tool/commit/$sha")
     }
-    check(githubCommit("https://github.com.evil.invalid/team/tool", sha) == null)
-    check(githubCommit("https://github.com/team/..", sha) == null)
-    check(githubCommit("https://github.com/team/tool", "HEAD") == null)
-    check(githubCommit("https://token@github.com/team/tool", sha) == null)
-    println("7 commit URL checks passed")
+    check(commitLink("https://github.com.evil.invalid/team/tool", sha) == null)
+    check(commitLink("https://github.com/team/..", sha) == null)
+    check(commitLink("https://github.com/team/tool", "HEAD") == null)
+    check(commitLink("https://token@github.com/team/tool", sha) == null)
+    check(commitLink("git@gitlab.com:group/sub/tool.git", sha) ==
+        CommitLink("GitLab", "https://gitlab.com/group/sub/tool/-/commit/$sha"))
+    check(commitLink("ssh://git@gitee.com/org/tool.git", sha) ==
+        CommitLink("Gitee", "https://gitee.com/org/tool/commit/$sha"))
+    check(commitLink("https://gitlab.com/a/b/", sha)?.provider == "GitLab")
+    check(commitLink("https://gitee.com/a/b", sha)?.provider == "Gitee")
+    check(commitLink("git@gitlab.com:group/../tool.git", sha) == null)
+    check(commitLink("https://gitee.com/a/b/c", sha) == null)
+    check(commitLink("https://gitlab.com/a/b?token=abc", sha) == null)
+    check(commitLink("https://gitlab.com/a//b", sha) == null)
+    check(commitLink("https://gitlab.com/a/b", "0".repeat(40)) == null)
+    println("16 commit URL checks passed")
+    check(parseHistory("bad data").isEmpty())
+    check(historyStart("$sha 1 2 1\nfilename ../file") == null)
+    val row = "${sha}\u00003600\u0000Alex\u0000Fix: parsing"
+    check(parseHistory(row).single() == Blame("Alex", "Fix: parsing", sha, 3600))
+    check(parseHistory(List(35) { row }.joinToString("\n")).size == 30)
+    println("4 history parsing checks passed")
     check(parseBlame(sample("b".repeat(40)))?.label("Uncommitted", false) == "张 三 · fix: a b")
     val headers = "# branch.oid abc12345\n# branch.head main\n# branch.upstream origin/main\n"
     check(parseSync(headers + "# branch.ab +17 -4")?.display() == "main  ↑17 ↓4")
@@ -93,7 +125,7 @@ fun main(args: Array<String>) {
     var nanos = 0L
     val details = TimedCache<CommitKey, CommitDetails>(64) { nanos }
     val commit = CommitKey("one", sha)
-    val message = CommitDetails("subject", "https://github.com/team/tool/commit/$sha")
+    val message = CommitDetails("subject", commitLink("git@github.com:team/tool", sha))
     details[commit] = message
     check(details[commit.copy()] == message)
     check(details[commit.copy(directory = "two")] == null)
