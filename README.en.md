@@ -8,9 +8,11 @@ See who last changed a line, when they changed it, and what the commit said. Fol
 
 ## Install
 
-Version 1.0.0 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundled Git plugin and configure a local Git executable.
+This unsigned release candidate is for testing. No release has been published.
 
-1. Obtain or build `GitToolBoxLite-1.0.0.zip`. Keep the ZIP intact.
+Version 1.0.0-rc.1 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundled Git plugin and configure a local Git executable.
+
+1. Obtain or build `GitToolBoxLite-1.0.0-rc.1.zip`. Keep the ZIP intact.
 2. Open **Settings → Plugins → Gear → Install Plugin from Disk**, select the ZIP and follow the IDE prompts.
 3. Open a tracked text file in a trusted Git project. Pause on a line for 200 ms to see the author, local date and subject.
 
