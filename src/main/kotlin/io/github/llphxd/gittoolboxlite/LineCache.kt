@@ -20,8 +20,16 @@ class TimedCache<K : Any, T : Any>(private val capacity: Int = 64, private val t
         if (entries.size > capacity) entries.remove(entries.keys.first())
     }
 
+    fun removeMatching(matches: (K) -> Boolean) {
+        entries.keys.removeIf(matches)
+    }
+
     fun clear() = entries.clear()
 }
+
+// VirtualFile paths use forward slashes, including on Windows.
+internal fun withinRoot(path: String, root: String): Boolean =
+    path == root || path.startsWith(if (root.endsWith('/')) root else "$root/")
 
 const val AUTO_LIMIT = 2L * 1024 * 1024
 

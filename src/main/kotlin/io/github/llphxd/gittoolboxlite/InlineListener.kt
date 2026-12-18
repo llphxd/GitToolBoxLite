@@ -83,9 +83,10 @@ private class InlineSession(private val editor: Editor, private val project: Pro
                 if (doc === document) app.invokeLater { refresh() }
             }
         })
-        project.messageBus.connect(this).subscribe(GitRepository.GIT_REPO_CHANGE, git4idea.repo.GitRepositoryChangeListener {
+        project.messageBus.connect(this).subscribe(GitRepository.GIT_REPO_CHANGE, git4idea.repo.GitRepositoryChangeListener { repository ->
+            val root = repository.root.path
             app.invokeLater {
-                refresh()
+                if (!closed && files.getFile(doc)?.let { withinRoot(it.path, root) } == true) refresh()
             }
         })
         refresh()

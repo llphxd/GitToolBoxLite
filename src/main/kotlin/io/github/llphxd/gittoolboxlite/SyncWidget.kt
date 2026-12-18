@@ -32,6 +32,7 @@ class SyncFactory : StatusBarWidgetFactory {
 class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidget.TextPresentation {
     private val app = ApplicationManager.getApplication()
     private var bar: StatusBar? = null
+    private var selected: com.intellij.openapi.vfs.VirtualFile? = null
     private var state: Sync? = null
     private var value = ""
     private var tip = ""
@@ -60,13 +61,13 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
             ShowSettingsUtil.getInstance().showSettingsDialog(project, LiteConfigurable::class.java)
         })
         val menu = manager.createActionPopupMenu("GitToolBoxLite.BranchMenu", group)
-        val files = FileEditorManager.getInstance(project).selectedFiles
+        val file = selected
         val parent = DataManager.getInstance().getDataContext(event.component)
         val data = CustomizedDataContext.withSnapshot(parent) { sink ->
             sink.set(CommonDataKeys.PROJECT, project)
-            if (files.isNotEmpty()) {
-                sink.set(CommonDataKeys.VIRTUAL_FILE, files.first())
-                sink.set(CommonDataKeys.VIRTUAL_FILE_ARRAY, files)
+            if (file != null && file.isValid) {
+                sink.set(CommonDataKeys.VIRTUAL_FILE, file)
+                sink.set(CommonDataKeys.VIRTUAL_FILE_ARRAY, arrayOf(file))
             }
         }
         menu.setDataContext { data }
@@ -75,14 +76,21 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
 
     override fun install(statusBar: StatusBar) {
         bar = statusBar
+        selected = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()
         val bus = project.messageBus.connect(this)
         bus.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
             override fun selectionChanged(event: FileEditorManagerEvent) {
+                selected = event.newFile
                 publish(null)
                 refresh()
             }
         })
-        bus.subscribe(GitRepository.GIT_REPO_CHANGE, GitRepositoryChangeListener { app.invokeLater { refresh() } })
+        bus.subscribe(GitRepository.GIT_REPO_CHANGE, GitRepositoryChangeListener { repository ->
+            val root = repository.root.path
+            app.invokeLater {
+                if (selected?.let { withinRoot(it.path, root) } != false) refresh()
+            }
+        })
         app.messageBus.connect(this).subscribe(settingsChanged, SettingsListener { refresh() })
         refresh()
     }
@@ -98,7 +106,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
 
     private fun request() {
         if (bar == null || project.isDisposed) return
-        val file = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()
+        val file = selected
         val dir = if (file == null) project.basePath else file.takeIf { it.isInLocalFileSystem }?.parent?.path
         if (dir == null) return publish(null)
         val indicator = EmptyProgressIndicator()
@@ -106,7 +114,10 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
         app.executeOnPooledThread {
             val result = readSync(project, dir, indicator)
             app.invokeLater {
-                if (running === indicator && !project.isDisposed) publish(result)
+                if (running === indicator && !project.isDisposed) {
+                    running = null
+                    publish(result)
+                }
             }
         }
     }
@@ -121,6 +132,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
 
     override fun dispose() {
         state = null
+        selected = null
         bar = null
         timer.stop()
         running?.cancel()

@@ -122,6 +122,19 @@ fun main(args: Array<String>) {
     }
     check(keys.first().isNotEmpty() && keys.first() == keys.last())
     println("6 display, branch and localization checks passed")
+    val roots = LineCache<Int>()
+    val left = LineKey("/work/app/src/A.kt", 1, 0)
+    val right = left.copy(path = "/work/app-lib/src/A.kt")
+    roots[left] = 1
+    roots[right] = 2
+    roots.removeMatching { withinRoot(it.path, "/work/app") }
+    check(roots[left] == null)
+    check(roots[right] == 2)
+    check(withinRoot("/work/app", "/work/app"))
+    check(withinRoot("C:/work/app/a", "C:/work/app/"))
+    check(withinRoot("/work/app", "/"))
+    check(!withinRoot("/work/app2", "/work/app"))
+    println("6 repository scope checks passed")
     var nanos = 0L
     val details = TimedCache<CommitKey, CommitDetails>(64) { nanos }
     val commit = CommitKey("one", sha)

@@ -29,18 +29,27 @@ class BlameService(private val project: Project) : Disposable {
     init {
         app.messageBus.connect(this).subscribe(settingsChanged, SettingsListener { invalidate() })
         project.messageBus.connect(this).subscribe(GitRepository.GIT_REPO_CHANGE,
-            GitRepositoryChangeListener { app.invokeLater { if (!project.isDisposed) invalidate() } })
+            GitRepositoryChangeListener { repository ->
+                val root = repository.root.path
+                app.invokeLater { if (!project.isDisposed) invalidate(root) }
+            })
     }
 
-    private fun invalidate() {
-        cache.clear()
-        misses.clear()
-        details.clear()
-        pending.values.forEach { it.indicator.cancel() }
-        pending.clear()
+    private fun invalidate(root: String? = null) {
+        fun affected(path: String) = root == null || withinRoot(path, root)
+        cache.removeMatching { affected(it.path) }
+        misses.removeMatching { affected(it.path) }
+        details.removeMatching { affected(it.directory) }
+        pending.entries.removeIf { (block, job) ->
+            if (!affected(block.file.path)) return@removeIf false
+            job.indicator.cancel()
+            job.callbacks.clear()
+            true
+        }
     }
 
     fun request(key: LineKey, range: IntRange, show: (Blame) -> Unit): (() -> Unit)? {
+        if (project.isDisposed || pool.isShutdown) return null
         cache[key]?.let { show(it); return null }
         val file = key.copy(line = -1)
         if (misses[file] != null) return null
@@ -76,6 +85,7 @@ class BlameService(private val project: Project) : Disposable {
     }
 
     override fun dispose() {
+        invalidate()
         pool.shutdownNow()
     }
 }
