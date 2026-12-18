@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Validate the actual Gradle distribution and create a portable checksum."""
+from pathlib import Path
+import hashlib
+import io
+import re
+import xml.etree.ElementTree as xml
+import zipfile
+
+root = Path(__file__).resolve().parents[1]
+descriptor = xml.parse(root / "src/main/resources/META-INF/plugin.xml").getroot()
+version = descriptor.findtext("version")
+name = descriptor.findtext("name")
+archive = root / "build/distributions" / f"{name}-{version}.zip"
+jar = f"{name}/lib/{name}-{version}.jar"
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+with zipfile.ZipFile(archive) as dist:
+    require(dist.testzip() is None, "Corrupt distribution")
+    require([e.filename for e in dist.infolist() if not e.is_dir()] == [jar], "Unexpected distribution layout")
+    with zipfile.ZipFile(io.BytesIO(dist.read(jar))) as plugin:
+        require(plugin.testzip() is None, "Corrupt plugin jar")
+        for path in ["LICENSE", "NOTICE", "META-INF/pluginIcon.svg", "META-INF/vcs.xml",
+                     "messages/LiteBundle.properties", "messages/LiteBundle_zh_CN.properties"]:
+            require(plugin.read(path), f"Missing {path}")
+        actual = xml.fromstring(plugin.read("META-INF/plugin.xml"))
+        for field in ["name", "id", "version", "vendor"]:
+            require(actual.findtext(field) == descriptor.findtext(field), f"Unexpected {field}")
+        require(actual.find("idea-version").attrib == descriptor.find("idea-version").attrib, "Unexpected IDE range")
+        for element in actual.iter():
+            for attr in ["implementation", "instance", "class"]:
+                if attr in element.attrib:
+                    path = element.attrib[attr].replace(".", "/") + ".class"
+                    require(path in plugin.namelist(), f"Missing implementation {path}")
+        for path in plugin.namelist():
+            require(not re.search(r"(^|/)(\.dev|\.git|ChecksKt\.class|BlameTest\.class)(/|$)", path), path)
+digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n")
+print(archive.name, digest)

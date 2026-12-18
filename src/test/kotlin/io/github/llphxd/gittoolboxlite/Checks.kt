@@ -61,7 +61,8 @@ fun main(args: Array<String>) {
     check(parseBlame(sample("b".repeat(64)))?.hash?.length == 64)
     check(parseBlame("fatal: error") == null)
     check(parseBlame("a".repeat(40) + " 1 1 1") == null)
-    println("5 blame checks passed")
+    check(parseBlame(sample("a".repeat(40)).replace("summary ", "author-time 9223372036854775807\nsummary "))!!.authorTime == null)
+    println("6 blame checks passed")
     val timed = parseBlame(sample("a".repeat(40)).replace("summary ", "author-time 3600\nsummary "))!!
     fun formatted(age: Long, zh: Boolean = true, format: String = "{time_ago}") =
         timed.render(format, "pending", true, zh, 3600 + age, java.time.ZoneOffset.UTC)

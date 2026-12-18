@@ -2,11 +2,29 @@
     <id>io.github.llphxd.gittoolboxlite</id>
     <name>GitToolBoxLite</name>
     <vendor>llphxd</vendor>
-    <version>0.9.0-dev</version>
+    <version>1.0.0</version>
     <idea-version since-build="261" until-build="263.*"/>
     <resource-bundle>messages.LiteBundle</resource-bundle>
-    <description><![CDATA[Inline Git blame and branch ahead/behind counts.<br/>行尾提交信息与分支领先、落后数量。]]></description>
+    <description><![CDATA[
+        See who last changed the current line, when it changed, and why.
+        <ul>
+          <li>Customize inline Git blame with templates, colors and relative dates.</li>
+          <li>Hover for commit details or follow the line history to earlier changes.</li>
+          <li>Check branch divergence and optional changed-file counts in the status bar.</li>
+        </ul>
+        Automatic fetch is off by default and can be enabled per project.<br/>
+        在行尾查看提交作者、时间和摘要，悬停查看详情并追溯当前行历史。
+        支持自定义模板和配色、分支同步状态及按项目开启自动 Fetch。
+    ]]></description>
+    <change-notes><![CDATA[
+        First release with English and Simplified Chinese UI, multi-repository support,
+        and commit links for GitHub, GitLab and Gitee.<br/>
+        首个正式版，支持中英文界面、多仓库和提交网页跳转。
+    ]]></change-notes>
     <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.vcs</depends>
+    <!-- IDEA 263 splits the VCS implementation out of the platform. -->
+    <depends optional="true" config-file="vcs.xml">com.intellij.platform.vcs</depends>
     <depends>Git4Idea</depends>
     <extensions defaultExtensionNs="com.intellij">
         <postStartupActivity implementation="io.github.llphxd.gittoolboxlite.StartFetch"/>

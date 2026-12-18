@@ -34,7 +34,9 @@ class ShowLine : AnAction() {
             }
 
             override fun onSuccess() {
-                if (!editor.isDisposed && doc.modificationStamp == stamp &&
+                if (!owner.isDisposed && !editor.isDisposed && editor.contentComponent.isShowing &&
+                    file.isValid && file.name == name && file.parent?.path == dir && TrustedProjects.isProjectTrusted(owner) &&
+                    doc.modificationStamp == stamp &&
                     editor.caretModel.logicalPosition.line + 1 == line) hint(editor, message)
             }
         }.queue()
@@ -53,6 +55,7 @@ internal fun queryBlock(project: Project, dir: String, name: String, oneBased: I
     val command = GeneralCommandLine(gitPath(project), "--no-pager", "blame", "--porcelain",
         "-L", "${oneBased.first},${oneBased.last}", "--", name)
         .withWorkDirectory(dir).withCharset(Charsets.UTF_8).withEnvironment("LC_ALL", "C")
+        .withEnvironment("GIT_NO_LAZY_FETCH", "1")
     return try {
         val result = CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 5000, true)
         indicator.checkCanceled()

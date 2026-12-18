@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.llphxd"
-version = "0.9.0-dev"
+version = "1.0.0"
 
 repositories {
     mavenCentral()
@@ -14,7 +14,9 @@ repositories {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     intellijPlatform {
-        local(providers.environmentVariable("IDEA_HOME").orElse("/Applications/IntelliJ IDEA.app").get())
+        val ciVersion = providers.gradleProperty("ciIdeaVersion").orNull
+        if (ciVersion != null) intellijIdea(ciVersion)
+        else local(providers.environmentVariable("IDEA_HOME").orElse("/Applications/IntelliJ IDEA.app").get())
         bundledPlugin("Git4Idea")
     }
 }
@@ -30,5 +32,12 @@ intellijPlatform {
     }
 }
 
-tasks.jar { from("LICENSE") }
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+}
+tasks.jar { from("LICENSE", "NOTICE") }
 

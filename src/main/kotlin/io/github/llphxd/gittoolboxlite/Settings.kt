@@ -153,9 +153,11 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         return FormBuilder.createFormBuilder()
             .addComponent(TitledSeparator(msg("inline")))
             .addComponent(enabled)
+            .addLabeledComponent(msg("delay"), delay)
             .addComponent(uncommitted)
             .addComponent(hover)
             .addLabeledComponent(msg("hover.delay"), hoverDelay)
+            .addComponent(TitledSeparator(msg("appearance")), 12)
             .addComponent(links("presets", presets))
             .addLabeledComponent(msg("template"), template)
             .addComponent(links("variables", variables))
@@ -168,8 +170,7 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
             })
             .addLabeledComponent(msg("preview"), preview)
             .addComponent(hash)
-            .addLabeledComponent(msg("delay"), delay)
-            .addComponent(TitledSeparator(msg("status")), 18)
+            .addComponent(TitledSeparator(msg("status")), 12)
             .addComponent(status)
             .addComponent(changes)
             .addComponent(JBLabel(msg("hint")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
@@ -196,6 +197,7 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         hover.isEnabled = enabled.isSelected
         hoverDelay.isEnabled = enabled.isSelected && hover.isSelected
         template.isEnabled = enabled.isSelected
+        template.emptyText.text = if (hash.isSelected) HASH_FORMAT else DEFAULT_FORMAT
         hash.isEnabled = enabled.isSelected && template.text.isBlank()
         delay.isEnabled = enabled.isSelected
     }
@@ -224,6 +226,11 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         updateControls()
     }
     override fun apply() {
+        try {
+            for (spinner in listOf(delay, hoverDelay, interval)) if (spinner.isEnabled) spinner.commitEdit()
+        } catch (_: java.text.ParseException) {
+            throw com.intellij.openapi.options.ConfigurationException(msg("invalid.number"))
+        }
         val value = selection()
         if (value.gitlab.isNotBlank() && !validHost(value.gitlab))
             throw com.intellij.openapi.options.ConfigurationException(msg("invalid.host"))

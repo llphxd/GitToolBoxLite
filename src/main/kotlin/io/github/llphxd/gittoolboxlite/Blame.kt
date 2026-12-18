@@ -26,7 +26,7 @@ fun parseBlock(output: String): Map<Int, Blame> {
                 if (target > 0 && info != null) lines[target - 1] = info
                 target = 0
             }
-            line.startsWith("author-time ") -> time = line.substringAfter(' ').toLongOrNull()
+            line.startsWith("author-time ") -> time = line.substringAfter(' ').toLongOrNull()?.takeIf { it in -62135596800L..253402300799L }
             line.startsWith("author ") -> author = line.substring(7).take(240)
             line.startsWith("summary ") -> summary = line.substring(8).take(240)
             else -> {

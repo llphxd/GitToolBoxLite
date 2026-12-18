@@ -156,8 +156,8 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
                 }
             })
         }
-        button("copy.author") { copyText(info.author) }
-        button("copy.summary") { copyText(info.summary) }
+        button("copy.author") { copyCommit(project, file, info.hash, "%an") }
+        button("copy.summary") { copyCommit(project, file, info.hash, "%s") }
         button("copy.full") { copyCommit(project, file, info.hash) }
         actions.add(buttons)
         buttons = JPanel(FlowLayout(FlowLayout.LEADING, 4, 0))
@@ -178,13 +178,13 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
 }
 
 // Fetch the full message only on explicit request. The hover cache is truncated.
-private fun copyCommit(project: Project, file: VirtualFile, hash: String) {
+private fun copyCommit(project: Project, file: VirtualFile, hash: String, format: String = "fuller") {
     val dir = file.parent?.path ?: return
     object : com.intellij.openapi.progress.Task.Backgroundable(project, msg("copy.full"), true) {
         private var content: String? = null
         override fun run(indicator: com.intellij.openapi.progress.ProgressIndicator) {
             val command = GeneralCommandLine(gitPath(project), "--no-pager", "show", "-s", "--no-show-signature",
-                "--no-notes", "--format=fuller", hash).withWorkDirectory(dir).withCharset(Charsets.UTF_8)
+                "--no-notes", "--format=$format", hash).withWorkDirectory(dir).withCharset(Charsets.UTF_8)
                 .withEnvironment("GIT_NO_LAZY_FETCH", "1")
             try {
                 val result = CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 5000, true)
@@ -192,7 +192,7 @@ private fun copyCommit(project: Project, file: VirtualFile, hash: String) {
             } catch (_: ExecutionException) { }
         }
         override fun onSuccess() {
-            if (project.isDisposed || !file.isValid || file.parent?.path != dir) return
+            if (project.isDisposed || !file.isValid || file.parent?.path != dir || !TrustedProjects.isProjectTrusted(project)) return
             content?.let { copyText(it) } ?: com.intellij.openapi.ui.Messages.showErrorDialog(project, msg("copy.failed"), "GitToolBoxLite")
         }
     }.queue()

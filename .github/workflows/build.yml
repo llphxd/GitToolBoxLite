@@ -1,0 +1,35 @@
+name: Build and check
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Test and package against the minimum IDEA version
+        run: ./scripts/dev -PciIdeaVersion=2026.1 check buildPlugin verifyPluginStructure
+      - name: Inspect archive and generate SHA-256
+        run: ./scripts/check-package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GitToolBoxLite
+          path: |
+            build/distributions/*.zip
+            build/distributions/*.sha256
+          if-no-files-found: error
+          retention-days: 14

@@ -1,6 +1,18 @@
 # <img src="src/main/resources/META-INF/pluginIcon.svg" width="40" alt=""> GitToolBoxLite
 
-独立开发的 IntelliJ IDEA Git 插件。0.9.0-dev 面向 IDEA 2026.1–2026.3（261–263 系列）。在 macOS 的 IDEA 2026.3.1 验证图形界面，2026.1 仅做 API 编译检查。
+[English](README.en.md) · [更新日志](CHANGELOG.md) · [发布检查](docs/release.md)
+
+GitToolBoxLite 在 IntelliJ IDEA 中显示当前行的最后一次提交。无需离开编辑器，就能追溯修改记录、复制提交信息或查看分支与上游的差异。
+
+![编辑器中的行尾提示](docs/images/editor.png)
+
+## 安装与使用
+
+1.0.0 面向 IDEA 2026.1–2026.3（261–263 系列）。请启用 IDEA 的 Git 插件，并配置本机 Git。
+
+1. 准备 `GitToolBoxLite-1.0.0.zip`，无需解压。自己构建时可运行 `./scripts/dev check buildPlugin verifyPluginStructure`，安装包位于 `build/distributions/`。
+2. 打开 **设置 → 插件 → 齿轮菜单 → 从磁盘安装插件**，选择 ZIP，按 IDEA 提示完成安装。
+3. 打开 **设置 → 版本控制 → GitToolBoxLite** 调整显示。默认不会定时访问远程仓库。
 
 在受信任的项目中打开 Git 已跟踪的文本文件，光标停留 200 毫秒后，行尾会显示作者、提交时间和提交摘要，例如 `Alex, 2023/12/20 17:27 • 修复缓存刷新问题`。也可以在目标行右键选择 **GitToolBoxLite：查看当前行提交信息** 手动查询。
 
@@ -23,11 +35,17 @@
 
 ## 查看当前行提交历史
 
+![提交详情](docs/images/hover-zh-CN.png)
+
+![当前行历史](docs/images/history-zh-CN.png)
+
 将光标放在目标行，右键选择 **GitToolBoxLite：查看当前行提交历史**，或在行尾悬浮窗点击 **行历史**。即使关闭了行尾提示或悬浮窗，仍可通过右键菜单查看。列表显示最近最多 30 条相关提交，选择一条可在 IDEA 中查看该次提交的文件变更。
 
 查询仅在手动触发时运行，限时 5 秒。请先保存文件。插件使用 Git Blame 找到该行对应的原始提交、文件和行号，再用 `git log -L` 追溯变更。未提交的行无法定位历史，浅克隆仓库也只能显示本地已有的记录。
 
 ## 设置与状态栏
+
+[查看设置页示例](docs/images/settings-zh-CN.png)
 
 打开 **设置 → 版本控制 → GitToolBoxLite**。行尾提示和分支状态默认开启，短哈希默认关闭，可分别关闭。光标停留时间可设为 50～2000 毫秒。自动 Fetch 开关和间隔保存在当前项目工作区中，其余设置适用于所有项目。关闭「行尾显示未提交的更改」可隐藏未提交行的提示，右键手动查询仍然可用。
 
@@ -70,7 +88,7 @@
 
 ## Gradle 开发路径
 
-- `./scripts/dev check buildPlugin` 运行检查并打包。首次需要联网下载 Gradle 和插件依赖。
+- `./scripts/dev check buildPlugin` 运行检查并打包。首次需要联网下载 Gradle 和插件依赖。运行 `./scripts/check-package` 核对安装包并生成 SHA-256 校验文件。
 - `./scripts/dev runIde` 启动测试实例，沙箱位于 `.dev/sandbox`。建议用临时仓库测试，沙箱中的操作仍会影响打开的真实文件。
 - 命令行 Wrapper 将 Gradle 用户目录固定在 `.dev/gradle-home`。升级 Wrapper 后要保留这项定制。
 - IDEA 自带的 Gradle 同步可能绕过启动脚本。如果希望保持隔离，在首次同步前将项目的 Gradle user home 指向项目内的 `.dev/gradle-home`，Gradle JVM 选 IDEA 自带的 JBR 25。只使用离线脚本时无需导入 Gradle。

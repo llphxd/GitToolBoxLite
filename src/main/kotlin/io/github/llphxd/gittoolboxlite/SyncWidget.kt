@@ -111,7 +111,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
     }
 
     private fun request() {
-        if (bar == null || project.isDisposed) return
+        if (bar == null || project.isDisposed || !TrustedProjects.isProjectTrusted(project)) return
         val file = selected
         val dir = if (file == null) project.basePath else file.takeIf { it.isInLocalFileSystem }?.parent?.path
         if (dir == null) return publish(null)
@@ -154,7 +154,7 @@ fun readSync(project: Project, dir: String, indicator: EmptyProgressIndicator): 
         arrayOf("--untracked-files=no", "--", ":(top,literal).git/HEAD")
     val command = GeneralCommandLine(gitPath(project), "--no-optional-locks", "status", "--porcelain=v2",
         "--branch", "--ahead-behind", *args)
-        .withWorkDirectory(dir).withCharset(Charsets.UTF_8)
+        .withWorkDirectory(dir).withCharset(Charsets.UTF_8).withEnvironment("GIT_NO_LAZY_FETCH", "1")
     return try {
         val result = CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 5000, true)
         if (result.exitCode != 0 || result.isTimeout) null

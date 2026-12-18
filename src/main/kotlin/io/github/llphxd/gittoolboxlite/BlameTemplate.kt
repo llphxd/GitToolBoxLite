@@ -15,7 +15,7 @@ internal enum class Part(val rgb: Int) {
 internal data class Segment(val text: String, val part: Part)
 
 internal const val DEFAULT_FORMAT = "{author}, {date_slash} • {message}"
-private const val HASH_FORMAT = "{author}, {date_slash} • {hash} • {message}"
+internal const val HASH_FORMAT = "{author}, {date_slash} • {hash} • {message}"
 
 fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
                  now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): String =
