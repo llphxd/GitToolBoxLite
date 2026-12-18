@@ -38,7 +38,7 @@ fun main(args: Array<String>) {
     val timed = parseBlame(sample("a".repeat(40)).replace("summary ", "author-time 3600\nsummary "))!!
     fun formatted(age: Long, zh: Boolean = true, format: String = "{time_ago}") =
         timed.render(format, "pending", true, zh, 3600 + age, java.time.ZoneOffset.UTC)
-    check(formatted(7200, format = "") == timed.label("pending"))
+    check(formatted(7200, format = "") == "张 三, 1970/01/01 01:00 • aaaaaaaa • fix: a b")
     check(formatted(0) == "刚刚")
     check(formatted(60) == "1 分钟前")
     check(formatted(7200) == "2 小时前")
@@ -54,6 +54,19 @@ fun main(args: Array<String>) {
     check(timed.render("{date_slash}", "pending", true, false, zone = java.time.ZoneOffset.ofHours(-2)) == "1969/12/31 23:00")
     check(timed.copy(authorTime = null).render("{date_slash}", "pending", true, true) == "—")
     println("15 template checks passed")
+    val defaults = Options()
+    val parts = timed.segments(defaults.template, "pending", defaults.hash, true, zone = java.time.ZoneOffset.UTC)
+    check(parts.joinToString("") { it.text } == "张 三, 1970/01/01 01:00 • fix: a b")
+    check(parts.map { defaults.color(it.part).rgb and 0xffffff } ==
+        listOf(0x8294D2, 0x666D75, 0xCBA5A5, 0x666D75, 0x8CB683))
+    check(defaults.copy(authorColor = 0xABCDEF).color(Part.AUTHOR).rgb == 0xFFABCDEF.toInt())
+    check(timed.copy(summary = timed.author).segments("{message}{author}{time_ago}{date}", "", false, false)
+        .map { it.part } == listOf(Part.MESSAGE, Part.AUTHOR, Part.TIME, Part.TIME))
+    check(timed.copy(hash = "0".repeat(40)).segments("", "pending", false, true) ==
+        listOf(Segment("pending", Part.SEPARATOR)))
+    check(listOf(Segment("a".repeat(94) + "😀!", Part.MESSAGE)).shortened().single().text == "a".repeat(94) + "…")
+    check(parts.shortened() == parts)
+    println("7 inline style checks passed")
     val sha = "a".repeat(40)
     for (url in listOf("https://github.com/team/tool.git", "git@github.com:team/tool.git", "ssh://git@github.com/team/tool")) {
         check(githubCommit(url, sha) == "https://github.com/team/tool/commit/$sha")

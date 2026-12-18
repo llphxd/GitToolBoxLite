@@ -8,21 +8,57 @@ private val variable = Regex("""\{(author|hash|message|date|date_slash|time_ago)
 private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 private val slashDateFormat = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm")
 
-// Resolve the original template only. A summary containing "{hash}" is literal text.
+internal enum class Part(val rgb: Int) {
+    AUTHOR(0x8294D2), TIME(0xCBA5A5), MESSAGE(0x8CB683), SEPARATOR(0x666D75)
+}
+
+internal data class Segment(val text: String, val part: Part)
+
+internal const val DEFAULT_FORMAT = "{author}, {date_slash} • {message}"
+private const val HASH_FORMAT = "{author}, {date_slash} • {hash} • {message}"
+
 fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
-                 now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): String {
-    if (template.isBlank() || hash.all { it == '0' }) return label(uncommitted, includeHash)
-    return variable.replace(template) {
-        when (val key = it.groupValues[1]) {
-            "author" -> author
-            "hash" -> hash.take(8)
-            "message" -> summary
-            "date", "date_slash" -> authorTime?.let { seconds ->
-                val formatter = if (key == "date_slash") slashDateFormat else dateFormat
-                formatter.format(Instant.ofEpochSecond(seconds).atZone(zone))
-            } ?: "—"
-            "time_ago" -> authorTime?.let { seconds -> relativeTime(now - seconds, chinese) } ?: "—"
-            else -> it.value
+                 now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): String =
+    segments(template, uncommitted, includeHash, chinese, now, zone).joinToString("") { it.text }
+
+// Keep token boundaries even when the author and message contain identical text.
+internal fun Blame.segments(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
+                            now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): List<Segment> {
+    if (hash.all { it == '0' }) return listOf(Segment(uncommitted, Part.SEPARATOR))
+    val format = template.ifBlank { if (includeHash) HASH_FORMAT else DEFAULT_FORMAT }
+    return buildList {
+        var start = 0
+        for (match in variable.findAll(format)) {
+            if (start < match.range.first) add(Segment(format.substring(start, match.range.first), Part.SEPARATOR))
+            add(when (val key = match.groupValues[1]) {
+                "author" -> Segment(author, Part.AUTHOR)
+                "hash" -> Segment(hash.take(8), Part.SEPARATOR)
+                "message" -> Segment(summary, Part.MESSAGE)
+                "date", "date_slash" -> Segment(authorTime?.let { seconds ->
+                    val formatter = if (key == "date_slash") slashDateFormat else dateFormat
+                    formatter.format(Instant.ofEpochSecond(seconds).atZone(zone))
+                } ?: "—", Part.TIME)
+                "time_ago" -> Segment(authorTime?.let { relativeTime(now - it, chinese) } ?: "—", Part.TIME)
+                else -> Segment(match.value, Part.SEPARATOR)
+            })
+            start = match.range.last + 1
+        }
+        if (start < format.length) add(Segment(format.substring(start), Part.SEPARATOR))
+    }
+}
+
+internal fun List<Segment>.shortened(): List<Segment> {
+    if (sumOf { it.text.length } <= 96) return this
+    var remaining = 95
+    return buildList {
+        for (segment in this@shortened) {
+            if (segment.text.length >= remaining) {
+                val end = if (segment.text[remaining - 1].isHighSurrogate()) remaining - 1 else remaining
+                add(segment.copy(text = segment.text.take(end) + "…"))
+                break
+            }
+            add(segment)
+            remaining -= segment.text.length
         }
     }
 }

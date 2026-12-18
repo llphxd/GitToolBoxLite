@@ -15,7 +15,8 @@ import com.intellij.openapi.fileEditor.FileDocumentManagerListener
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
-import com.intellij.ui.JBColor
+import com.intellij.DynamicBundle
+import java.awt.Color
 import git4idea.repo.GitRepository
 import java.awt.Graphics
 import java.awt.Rectangle
@@ -137,14 +138,15 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     }
 
     private fun show(key: LineKey, info: Blame) {
-        val label = info.displayLabel()
+        val settings = options()
+        val segments = info.segments(settings.template, msg("uncommitted"), settings.hash,
+            DynamicBundle.getLocale().language == "zh").shortened()
         val offset = doc.getLineEndOffset(key.line)
-        val text = "    " + if (label.length > 96) label.take(95) + "…" else label
-        if ((inlay?.renderer as? Label)?.text == text && inlay?.isValid == true) return
+        if ((inlay?.renderer as? Label)?.segments == segments && inlay?.isValid == true) return
         inlay?.dispose()
         hover.clear()
         inlay = editor.inlayModel.addAfterLineEndElement(offset, false,
-            Label(text, commentKey(editor, key.line, offset)))
+            Label(segments, settings, commentKey(editor, key.line, offset)))
         if (options().hover && info.hash.any { it != '0' }) inlay?.let { hover.attach(it, info) }
     }
 
@@ -175,19 +177,34 @@ internal fun commentKey(editor: Editor, line: Int, end: Int): TextAttributesKey?
     }
 }
 
-private class Label(val text: String, private val comment: TextAttributesKey?) : EditorCustomElementRenderer {
-    private fun font(editor: Editor) = editor.colorsScheme.getFont(EditorFontType.PLAIN)
-    override fun calcWidthInPixels(inlay: Inlay<*>): Int =
-        inlay.editor.contentComponent.getFontMetrics(font(inlay.editor)).stringWidth(text).coerceAtLeast(1)
+private class Label(val segments: List<Segment>, settings: Options, private val comment: TextAttributesKey?) : EditorCustomElementRenderer {
+    private val colors = segments.map { settings.color(it.part) }
+    private fun font(editor: Editor) = editor.colorsScheme.getFont(EditorFontType.ITALIC)
+    override fun calcWidthInPixels(inlay: Inlay<*>): Int {
+        val metrics = inlay.editor.contentComponent.getFontMetrics(font(inlay.editor))
+        return metrics.stringWidth("    ") + segments.sumOf { metrics.stringWidth(it.text) } + metrics.charWidth(' ')
+    }
 
     override fun paint(inlay: Inlay<*>, g: Graphics, targetRegion: Rectangle, textAttributes: TextAttributes) {
         val copy = g.create()
         try {
             copy.font = font(inlay.editor)
-            copy.color = comment?.let { inlay.editor.colorsScheme.getAttributes(it)?.foregroundColor } ?: JBColor.GRAY
-            copy.drawString(text, targetRegion.x, targetRegion.y + inlay.editor.ascent)
+            val metrics = copy.fontMetrics
+            val muted = comment?.let { inlay.editor.colorsScheme.getAttributes(it)?.foregroundColor ?: Color.GRAY }
+            copy.drawSegments(segments, targetRegion.x + metrics.stringWidth("    "),
+                targetRegion.y + inlay.editor.ascent) { muted ?: colors[it] }
         } finally {
             copy.dispose()
         }
+    }
+}
+
+internal inline fun Graphics.drawSegments(segments: List<Segment>, start: Int, baseline: Int, colorAt: (Int) -> Color) {
+    val metrics = fontMetrics
+    var x = start
+    for ((index, segment) in segments.withIndex()) {
+        color = colorAt(index)
+        drawString(segment.text, x, baseline)
+        x += metrics.stringWidth(segment.text)
     }
 }

@@ -5,6 +5,14 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.*
 import com.intellij.openapi.options.Configurable
 import com.intellij.ui.TitledSeparator
+import com.intellij.ui.ColorPanel
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.colors.EditorFontType
+import java.awt.Graphics
+import java.awt.Color
+import java.awt.FlowLayout
+import javax.swing.JButton
+import javax.swing.JPanel
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBTextField
@@ -20,8 +28,17 @@ private object Messages : DynamicBundle(Messages::class.java, "messages.LiteBund
 fun msg(key: String, vararg args: Any) = Messages.getMessage(key, *args)
 
 data class Options(var inline: Boolean = true, var delay: Int = 200,
-                   var hash: Boolean = true, var status: Boolean = true, var template: String = "",
-                   var hover: Boolean = true, var hoverDelay: Int = 400)
+                   var hash: Boolean = false, var status: Boolean = true, var template: String = "",
+                   var hover: Boolean = true, var hoverDelay: Int = 400,
+                   var authorColor: Int = Part.AUTHOR.rgb, var timeColor: Int = Part.TIME.rgb,
+                   var messageColor: Int = Part.MESSAGE.rgb, var separatorColor: Int = Part.SEPARATOR.rgb) {
+    internal fun color(part: Part) = Color(when (part) {
+        Part.AUTHOR -> authorColor
+        Part.TIME -> timeColor
+        Part.MESSAGE -> messageColor
+        Part.SEPARATOR -> separatorColor
+    })
+}
 
 fun interface SettingsListener {
     fun changed()
@@ -51,9 +68,38 @@ class LiteConfigurable : Configurable {
     private val enabled = JBCheckBox(msg("enable"))
     private val hover = JBCheckBox(msg("hover"))
     private val hoverDelay = JSpinner(SpinnerNumberModel(400, 100, 2000, 50))
-    private val preview = JBLabel().apply { putClientProperty("html.disable", true) }
+    private val preview = object : JBLabel() {
+        var segments = emptyList<Segment>()
+
+        override fun paintComponent(g: Graphics) {
+            val copy = g.create()
+            try {
+                copy.font = font
+                val metrics = copy.fontMetrics
+                copy.drawSegments(segments, 0, (height - metrics.height) / 2 + metrics.ascent) {
+                    val part = segments[it].part
+                    colors.getValue(part).selectedColor ?: Color(part.rgb)
+                }
+            } finally {
+                copy.dispose()
+            }
+        }
+    }.apply { putClientProperty("html.disable", true) }
+    private val colors = Part.entries.associateWith { part ->
+        ColorPanel().apply {
+            setSupportTransparency(false)
+            selectedColor = Color(part.rgb)
+            addActionListener { updateControls() }
+        }
+    }
+    private val restore = JButton(msg("colors.reset")).apply {
+        addActionListener {
+            colors.forEach { (part, panel) -> panel.selectedColor = Color(part.rgb) }
+            updateControls()
+        }
+    }
     private val sample = Blame("Alex", msg("example"), "a3f8c921", java.time.Instant.now().epochSecond - 7200)
-    private val template = JBTextField(32).apply { emptyText.text = msg("default.template") }
+    private val template = JBTextField(32).apply { emptyText.text = DEFAULT_FORMAT }
     private val hash = JBCheckBox(msg("hash"))
     private val delay = JSpinner(SpinnerNumberModel(200, 50, 2000, 50))
     private val status = JBCheckBox(msg("show.status"))
@@ -76,6 +122,13 @@ class LiteConfigurable : Configurable {
             .addLabeledComponent(msg("hover.delay"), hoverDelay)
             .addLabeledComponent(msg("template"), template)
             .addComponent(JBLabel(msg("variables")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
+            .addComponent(JPanel(FlowLayout(FlowLayout.LEADING, 6, 0)).apply {
+                for ((part, panel) in colors) {
+                    add(JBLabel(msg("color." + part.name.lowercase())).apply { labelFor = panel })
+                    add(panel)
+                }
+                add(restore)
+            })
             .addLabeledComponent(msg("preview"), preview)
             .addComponent(hash)
             .addLabeledComponent(msg("delay"), delay)
@@ -86,8 +139,13 @@ class LiteConfigurable : Configurable {
     }
 
     private fun updateControls() {
-        val label = sample.render(template.text.trim(), "", hash.isSelected, DynamicBundle.getLocale().language == "zh")
-        preview.text = if (label.length > 96) label.take(95) + "…" else label
+        val parts = sample.segments(template.text.trim(), "", hash.isSelected, DynamicBundle.getLocale().language == "zh")
+        preview.segments = parts.shortened()
+        preview.text = preview.segments.joinToString("") { it.text }
+        preview.font = EditorColorsManager.getInstance().globalScheme.getFont(EditorFontType.ITALIC)
+        preview.repaint()
+        colors.values.forEach { it.isEnabled = enabled.isSelected }
+        restore.isEnabled = enabled.isSelected
         hover.isEnabled = enabled.isSelected
         hoverDelay.isEnabled = enabled.isSelected && hover.isSelected
         template.isEnabled = enabled.isSelected
@@ -95,11 +153,13 @@ class LiteConfigurable : Configurable {
         delay.isEnabled = enabled.isSelected
     }
 
+    private fun rgb(part: Part) = colors.getValue(part).selectedColor?.rgb?.and(0xFFFFFF) ?: part.rgb
     private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim(),
-        hover.isSelected, hoverDelay.value as Int)
+        hover.isSelected, hoverDelay.value as Int, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR))
     override fun isModified() = selection() != options()
     override fun reset() {
         val value = options()
+        colors.forEach { (part, panel) -> panel.selectedColor = value.color(part) }
         enabled.isSelected = value.inline
         hover.isSelected = value.hover
         hoverDelay.value = value.hoverDelay
