@@ -54,6 +54,7 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     private var inlay: Inlay<*>? = null
     private var cancel: (() -> Unit)? = null
     private var closed = false
+    private val hover = CommitHover(editor, project)
     private val timer = Timer(200) { lookup() }.apply { isRepeats = false }
     private val clock = Timer(60_000, null)
     private val focus = object : FocusAdapter() {
@@ -90,6 +91,7 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     }
 
     private fun reset() {
+        hover.clear()
         timer.stop()
         clock.stop()
         clock.actionListeners.forEach(clock::removeActionListener)
@@ -123,10 +125,10 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         val range = blameWindow(key.line, count, file.length) ?: return
         cancel = blame.request(key, range) { info ->
             if (current() == key) {
-                show(key, info.displayLabel())
+                show(key, info)
                 if ("{time_ago}" in options().template && info.authorTime != null && !info.hash.all { it == '0' }) {
                     clock.addActionListener {
-                        if (current() == key) show(key, info.displayLabel()) else reset()
+                        if (current() == key) show(key, info) else reset()
                     }
                     clock.start()
                 }
@@ -134,13 +136,16 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         }
     }
 
-    private fun show(key: LineKey, label: String) {
+    private fun show(key: LineKey, info: Blame) {
+        val label = info.displayLabel()
         val offset = doc.getLineEndOffset(key.line)
         val text = "    " + if (label.length > 96) label.take(95) + "…" else label
         if ((inlay?.renderer as? Label)?.text == text && inlay?.isValid == true) return
         inlay?.dispose()
+        hover.clear()
         inlay = editor.inlayModel.addAfterLineEndElement(offset, false,
             Label(text, commentKey(editor, key.line, offset)))
+        if (options().hover && info.hash.any { it != '0' }) inlay?.let { hover.attach(it, info) }
     }
 
     override fun dispose() {

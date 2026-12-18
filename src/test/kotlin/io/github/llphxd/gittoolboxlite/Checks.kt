@@ -54,6 +54,15 @@ fun main(args: Array<String>) {
     check(timed.render("{date_slash}", "pending", true, false, zone = java.time.ZoneOffset.ofHours(-2)) == "1969/12/31 23:00")
     check(timed.copy(authorTime = null).render("{date_slash}", "pending", true, true) == "—")
     println("15 template checks passed")
+    val sha = "a".repeat(40)
+    for (url in listOf("https://github.com/team/tool.git", "git@github.com:team/tool.git", "ssh://git@github.com/team/tool")) {
+        check(githubCommit(url, sha) == "https://github.com/team/tool/commit/$sha")
+    }
+    check(githubCommit("https://github.com.evil.invalid/team/tool", sha) == null)
+    check(githubCommit("https://github.com/team/..", sha) == null)
+    check(githubCommit("https://github.com/team/tool", "HEAD") == null)
+    check(githubCommit("https://token@github.com/team/tool", sha) == null)
+    println("7 commit URL checks passed")
     check(parseBlame(sample("b".repeat(40)))?.label("Uncommitted", false) == "张 三 · fix: a b")
     val headers = "# branch.oid abc12345\n# branch.head main\n# branch.upstream origin/main\n"
     check(parseSync(headers + "# branch.ab +17 -4")?.display() == "main  ↑17 ↓4")

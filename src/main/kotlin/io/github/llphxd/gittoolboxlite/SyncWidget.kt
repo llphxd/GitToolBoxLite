@@ -11,6 +11,10 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.*
+import com.intellij.openapi.actionSystem.*
+import com.intellij.ide.DataManager
+import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.util.Consumer
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryChangeListener
@@ -28,6 +32,7 @@ class SyncFactory : StatusBarWidgetFactory {
 class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidget.TextPresentation {
     private val app = ApplicationManager.getApplication()
     private var bar: StatusBar? = null
+    private var state: Sync? = null
     private var value = ""
     private var tip = ""
     private var running: EmptyProgressIndicator? = null
@@ -38,7 +43,35 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
     override fun getText() = value
     override fun getTooltipText() = tip
     override fun getAlignment() = 0.5f
-    override fun getClickConsumer() = Consumer<MouseEvent> { refresh() }
+    override fun getClickConsumer() = Consumer<MouseEvent> { event ->
+        val current = state ?: return@Consumer
+        if (project.isDisposed || !TrustedProjects.isProjectTrusted(project)) return@Consumer
+        val manager = ActionManager.getInstance()
+        val group = DefaultActionGroup()
+        for (id in listOf("Vcs.Push", "Git.Pull", "Git.Fetch")) {
+            manager.getAction(id)?.let { group.add(it) }
+        }
+        group.addSeparator()
+        if (current.reason != "detached") {
+            group.add(DumbAwareAction.create(msg("copy.branch")) { copyText(current.branch) })
+        }
+        group.add(DumbAwareAction.create(msg("refresh")) { refresh() })
+        group.add(DumbAwareAction.create(msg("settings")) {
+            ShowSettingsUtil.getInstance().showSettingsDialog(project, LiteConfigurable::class.java)
+        })
+        val menu = manager.createActionPopupMenu("GitToolBoxLite.BranchMenu", group)
+        val files = FileEditorManager.getInstance(project).selectedFiles
+        val parent = DataManager.getInstance().getDataContext(event.component)
+        val data = CustomizedDataContext.withSnapshot(parent) { sink ->
+            sink.set(CommonDataKeys.PROJECT, project)
+            if (files.isNotEmpty()) {
+                sink.set(CommonDataKeys.VIRTUAL_FILE, files.first())
+                sink.set(CommonDataKeys.VIRTUAL_FILE_ARRAY, files)
+            }
+        }
+        menu.setDataContext { data }
+        menu.component.show(event.component, event.x, event.y)
+    }
 
     override fun install(statusBar: StatusBar) {
         bar = statusBar
@@ -76,9 +109,10 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
     }
 
     private fun publish(sync: Sync?) {
+        state = sync
         value = sync?.display().orEmpty()
         tip = sync?.let { it.branch + " · " + (if (it.counts != null)
-            msg("ahead", it.counts.first, it.counts.second) else msg(it.reason)) + " · " + msg("refresh") }.orEmpty()
+            msg("ahead", it.counts.first, it.counts.second) else msg(it.reason)) + " · " + msg("menu") }.orEmpty()
         bar?.updateWidget(ID)
     }
 

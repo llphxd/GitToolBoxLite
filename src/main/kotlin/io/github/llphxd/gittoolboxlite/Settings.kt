@@ -20,7 +20,8 @@ private object Messages : DynamicBundle(Messages::class.java, "messages.LiteBund
 fun msg(key: String, vararg args: Any) = Messages.getMessage(key, *args)
 
 data class Options(var inline: Boolean = true, var delay: Int = 200,
-                   var hash: Boolean = true, var status: Boolean = true, var template: String = "")
+                   var hash: Boolean = true, var status: Boolean = true, var template: String = "",
+                   var hover: Boolean = true)
 
 fun interface SettingsListener {
     fun changed()
@@ -48,6 +49,9 @@ internal fun Blame.displayLabel(): String {
 
 class LiteConfigurable : Configurable {
     private val enabled = JBCheckBox(msg("enable"))
+    private val hover = JBCheckBox(msg("hover"))
+    private val preview = JBLabel().apply { putClientProperty("html.disable", true) }
+    private val sample = Blame("Alex", msg("example"), "a3f8c921", java.time.Instant.now().epochSecond - 7200)
     private val template = JBTextField(32).apply { emptyText.text = msg("default.template") }
     private val hash = JBCheckBox(msg("hash"))
     private val delay = JSpinner(SpinnerNumberModel(200, 50, 2000, 50))
@@ -60,13 +64,16 @@ class LiteConfigurable : Configurable {
             override fun removeUpdate(e: DocumentEvent) = updateControls()
             override fun changedUpdate(e: DocumentEvent) = updateControls()
         })
+        hash.addItemListener { updateControls() }
         enabled.addItemListener { updateControls() }
         reset()
         return FormBuilder.createFormBuilder()
             .addComponent(TitledSeparator(msg("inline")))
             .addComponent(enabled)
+            .addComponent(hover)
             .addLabeledComponent(msg("template"), template)
             .addComponent(JBLabel(msg("variables")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
+            .addLabeledComponent(msg("preview"), preview)
             .addComponent(hash)
             .addLabeledComponent(msg("delay"), delay)
             .addComponent(TitledSeparator(msg("status")), 18)
@@ -76,16 +83,20 @@ class LiteConfigurable : Configurable {
     }
 
     private fun updateControls() {
+        val label = sample.render(template.text.trim(), "", hash.isSelected, DynamicBundle.getLocale().language == "zh")
+        preview.text = if (label.length > 96) label.take(95) + "…" else label
+        hover.isEnabled = enabled.isSelected
         template.isEnabled = enabled.isSelected
         hash.isEnabled = enabled.isSelected && template.text.isBlank()
         delay.isEnabled = enabled.isSelected
     }
 
-    private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim())
+    private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim(), hover.isSelected)
     override fun isModified() = selection() != options()
     override fun reset() {
         val value = options()
         enabled.isSelected = value.inline
+        hover.isSelected = value.hover
         template.text = value.template
         hash.isSelected = value.hash
         delay.value = value.delay
