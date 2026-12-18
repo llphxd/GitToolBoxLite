@@ -11,6 +11,7 @@ import com.intellij.openapi.fileEditor.FileEditorManagerListener
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.*
+import com.intellij.openapi.vcs.changes.ChangeListListener
 import com.intellij.openapi.actionSystem.*
 import com.intellij.ide.DataManager
 import com.intellij.openapi.options.ShowSettingsUtil
@@ -85,6 +86,11 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
                 refresh()
             }
         })
+        bus.subscribe(ChangeListListener.TOPIC, object : ChangeListListener {
+            override fun changeListUpdateDone() {
+                app.invokeLater { if (bar != null && options().changes) refresh() }
+            }
+        })
         bus.subscribe(GitRepository.GIT_REPO_CHANGE, GitRepositoryChangeListener { repository ->
             val root = repository.root.path
             app.invokeLater {
@@ -126,7 +132,8 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
         state = sync
         value = sync?.display().orEmpty()
         tip = sync?.let { it.branch + " · " + (if (it.counts != null)
-            msg("ahead", it.counts.first, it.counts.second) else msg(it.reason)) + " · " + msg("menu") }.orEmpty()
+            msg("ahead", it.counts.first, it.counts.second) else msg(it.reason)) +
+            (it.changed?.let { n -> " · " + msg("changed.files", n) } ?: "") + " · " + msg("menu") }.orEmpty()
         bar?.updateWidget(ID)
     }
 
@@ -142,13 +149,16 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
 
 fun readSync(project: Project, dir: String, indicator: EmptyProgressIndicator): Sync? {
     indicator.checkCanceled()
-    // Limit status to a nonexistent path so Git only needs to report branch headers.
+    val changes = options().changes
+    val args = if (changes) arrayOf("-z", "--untracked-files=all") else
+        arrayOf("--untracked-files=no", "--", ":(top,literal).git/HEAD")
     val command = GeneralCommandLine(gitPath(project), "--no-optional-locks", "status", "--porcelain=v2",
-        "--branch", "--ahead-behind", "--untracked-files=no", "--", ":(top,literal).git/HEAD")
+        "--branch", "--ahead-behind", *args)
         .withWorkDirectory(dir).withCharset(Charsets.UTF_8)
     return try {
         val result = CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 5000, true)
-        if (result.exitCode == 0 && !result.isTimeout) parseSync(result.stdout) else null
+        if (result.exitCode != 0 || result.isTimeout) null
+        else if (changes) parseChangedStatus(result.stdout) else parseSync(result.stdout)
     } catch (_: ExecutionException) {
         null
     }

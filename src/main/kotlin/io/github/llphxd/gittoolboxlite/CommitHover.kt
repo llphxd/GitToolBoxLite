@@ -101,6 +101,7 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
             showDetails(info, file, it)
             return
         }
+        val gitlab = options().gitlab
         val indicator = EmptyProgressIndicator()
         loading = indicator
         val app = ApplicationManager.getApplication()
@@ -116,7 +117,7 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
                 } catch (_: ExecutionException) { null }
             }
             val body = git("show", "-s", "--no-show-signature", "--format=%B", info.hash)?.take(4096)
-            val link = git("remote", "get-url", "origin")?.let { commitLink(it, info.hash) }
+            val link = git("remote", "get-url", "origin")?.let { commitLink(it, info.hash, gitlab) }
             app.invokeLater {
                 if (loading !== indicator) return@invokeLater
                 loading = null
@@ -144,7 +145,8 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
             caretPosition = 0
         }
         content.add(JBScrollPane(text), BorderLayout.CENTER)
-        val buttons = JPanel(FlowLayout(FlowLayout.LEADING, 4, 0))
+        val actions = JPanel(java.awt.GridLayout(0, 1))
+        var buttons = JPanel(FlowLayout(FlowLayout.LEADING, 4, 0))
         fun button(key: String, vararg args: String, action: () -> Unit) {
             buttons.add(JButton(msg(key, *args)).apply {
                 isFocusable = false
@@ -154,11 +156,17 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
                 }
             })
         }
+        button("copy.author") { copyText(info.author) }
+        button("copy.summary") { copyText(info.summary) }
+        button("copy.full") { copyCommit(project, file, info.hash) }
+        actions.add(buttons)
+        buttons = JPanel(FlowLayout(FlowLayout.LEADING, 4, 0))
         button("copy.hash") { copyText(info.hash) }
         button("changes") { GitUtil.showSubmittedFiles(project, info.hash, file, false, false) }
         button("history") { showLineHistory(editor) }
         details.link?.let { link -> button("open.commit", link.provider) { BrowserUtil.browse(link.url) } }
-        content.add(buttons, BorderLayout.SOUTH)
+        actions.add(buttons)
+        content.add(actions, BorderLayout.SOUTH)
         content.addMouseListener(object : MouseAdapter() {
             override fun mouseExited(e: MouseEvent) { leave.restart() }
         })
@@ -167,4 +175,25 @@ internal class CommitHover(private val editor: Editor, private val project: Proj
             .setCancelOnWindowDeactivation(true).createPopup()
         popup?.show(RelativePoint(component, Point(bounds.x, bounds.y + bounds.height + 2)))
     }
+}
+
+// Fetch the full message only on explicit request. The hover cache is truncated.
+private fun copyCommit(project: Project, file: VirtualFile, hash: String) {
+    val dir = file.parent?.path ?: return
+    object : com.intellij.openapi.progress.Task.Backgroundable(project, msg("copy.full"), true) {
+        private var content: String? = null
+        override fun run(indicator: com.intellij.openapi.progress.ProgressIndicator) {
+            val command = GeneralCommandLine(gitPath(project), "--no-pager", "show", "-s", "--no-show-signature",
+                "--no-notes", "--format=fuller", hash).withWorkDirectory(dir).withCharset(Charsets.UTF_8)
+                .withEnvironment("GIT_NO_LAZY_FETCH", "1")
+            try {
+                val result = CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 5000, true)
+                if (!result.isTimeout && result.exitCode == 0) content = result.stdout.trimEnd()
+            } catch (_: ExecutionException) { }
+        }
+        override fun onSuccess() {
+            if (project.isDisposed || !file.isValid || file.parent?.path != dir) return
+            content?.let { copyText(it) } ?: com.intellij.openapi.ui.Messages.showErrorDialog(project, msg("copy.failed"), "GitToolBoxLite")
+        }
+    }.queue()
 }

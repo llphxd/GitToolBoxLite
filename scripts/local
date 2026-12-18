@@ -57,5 +57,8 @@ trap 'rm -rf -- "$fixture"' EXIT
   printf 'first\nupdated\n' > 'sub/示例 file'
   git commit -qm '修改一行' -- 'sub/示例 file'
   printf 'inserted\nfirst\nupdated\n' > 'sub/示例 file'
+  git restore --staged --worktree -- 'sample file'
+  git clone -q --bare --no-hardlinks . .git/upstream.git
+  printf '*.txt\n' >> .git/info/exclude
   "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt --history
 )

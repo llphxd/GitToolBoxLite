@@ -32,7 +32,8 @@ data class Options(var inline: Boolean = true, var delay: Int = 200,
                    var hash: Boolean = false, var status: Boolean = true, var template: String = "",
                    var hover: Boolean = true, var hoverDelay: Int = 400,
                    var authorColor: Int = Part.AUTHOR.rgb, var timeColor: Int = Part.TIME.rgb,
-                   var messageColor: Int = Part.MESSAGE.rgb, var separatorColor: Int = Part.SEPARATOR.rgb) {
+                   var messageColor: Int = Part.MESSAGE.rgb, var separatorColor: Int = Part.SEPARATOR.rgb,
+                   var showUncommitted: Boolean = true, var changes: Boolean = false, var gitlab: String = "") {
     internal fun color(part: Part) = Color(when (part) {
         Part.AUTHOR -> authorColor
         Part.TIME -> timeColor
@@ -65,7 +66,13 @@ internal fun Blame.displayLabel(): String {
         DynamicBundle.getLocale().language == "zh")
 }
 
-class LiteConfigurable : Configurable {
+class LiteConfigurable(private val project: com.intellij.openapi.project.Project) : Configurable {
+    private val fetch = project.service<AutoFetch>()
+    private val automatic = JBCheckBox(msg("automatic"))
+    private val interval = JSpinner(SpinnerNumberModel(15, 5, 240, 5))
+    private val gitlab = JBTextField(24).apply { emptyText.text = "gitlab.example.com" }
+    private val changes = JBCheckBox(msg("changes.count"))
+    private val uncommitted = JBCheckBox(msg("uncommitted.show"))
     private val enabled = JBCheckBox(msg("enable"))
     private val hover = JBCheckBox(msg("hover"))
     private val hoverDelay = JSpinner(SpinnerNumberModel(400, 100, 2000, 50))
@@ -137,6 +144,8 @@ class LiteConfigurable : Configurable {
             override fun removeUpdate(e: DocumentEvent) = updateControls()
             override fun changedUpdate(e: DocumentEvent) = updateControls()
         })
+        automatic.addItemListener { updateControls() }
+        status.addItemListener { updateControls() }
         hash.addItemListener { updateControls() }
         hover.addItemListener { updateControls() }
         enabled.addItemListener { updateControls() }
@@ -144,6 +153,7 @@ class LiteConfigurable : Configurable {
         return FormBuilder.createFormBuilder()
             .addComponent(TitledSeparator(msg("inline")))
             .addComponent(enabled)
+            .addComponent(uncommitted)
             .addComponent(hover)
             .addLabeledComponent(msg("hover.delay"), hoverDelay)
             .addComponent(links("presets", presets))
@@ -161,7 +171,12 @@ class LiteConfigurable : Configurable {
             .addLabeledComponent(msg("delay"), delay)
             .addComponent(TitledSeparator(msg("status")), 18)
             .addComponent(status)
+            .addComponent(changes)
             .addComponent(JBLabel(msg("hint")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
+            .addComponent(TitledSeparator(msg("remote")), 12)
+            .addLabeledComponent(msg("gitlab"), gitlab)
+            .addComponent(automatic)
+            .addLabeledComponent(msg("interval"), interval)
             .addComponentFillVertically(javax.swing.JPanel(), 0).panel
     }
 
@@ -175,6 +190,9 @@ class LiteConfigurable : Configurable {
         presets.forEach { it.isEnabled = enabled.isSelected }
         variables.forEach { it.isEnabled = enabled.isSelected }
         restore.isEnabled = enabled.isSelected
+        uncommitted.isEnabled = enabled.isSelected
+        changes.isEnabled = status.isSelected
+        interval.isEnabled = automatic.isSelected
         hover.isEnabled = enabled.isSelected
         hoverDelay.isEnabled = enabled.isSelected && hover.isSelected
         template.isEnabled = enabled.isSelected
@@ -184,11 +202,18 @@ class LiteConfigurable : Configurable {
 
     private fun rgb(part: Part) = colors.getValue(part).selectedColor?.rgb?.and(0xFFFFFF) ?: part.rgb
     private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim(),
-        hover.isSelected, hoverDelay.value as Int, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR))
-    override fun isModified() = selection() != options()
+        hover.isSelected, hoverDelay.value as Int, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR),
+        uncommitted.isSelected, changes.isSelected, gitlab.text.trim().lowercase())
+    private fun schedule() = FetchOptions(automatic.isSelected, interval.value as Int)
+    override fun isModified() = selection() != options() || schedule() != fetch.state
     override fun reset() {
         val value = options()
         colors.forEach { (part, panel) -> panel.selectedColor = value.color(part) }
+        automatic.isSelected = fetch.state.enabled
+        interval.value = fetch.state.minutes
+        gitlab.text = value.gitlab
+        changes.isSelected = value.changes
+        uncommitted.isSelected = value.showUncommitted
         enabled.isSelected = value.inline
         hover.isSelected = value.hover
         hoverDelay.value = value.hoverDelay
@@ -199,7 +224,11 @@ class LiteConfigurable : Configurable {
         updateControls()
     }
     override fun apply() {
-        service<LiteSettings>().loadState(selection())
+        val value = selection()
+        if (value.gitlab.isNotBlank() && !validHost(value.gitlab))
+            throw com.intellij.openapi.options.ConfigurationException(msg("invalid.host"))
+        fetch.configure(schedule())
+        service<LiteSettings>().loadState(value)
         ApplicationManager.getApplication().messageBus.syncPublisher(settingsChanged).changed()
     }
 }

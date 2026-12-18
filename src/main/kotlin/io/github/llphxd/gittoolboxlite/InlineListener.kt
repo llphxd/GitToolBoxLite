@@ -127,6 +127,7 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         val range = blameWindow(key.line, count, file.length) ?: return
         cancel = blame.request(key, range) { info ->
             if (current() == key) {
+                if (!options().showUncommitted && info.hash.all { it == '0' }) return@request
                 show(key, info)
                 if ("{time_ago}" in options().template && info.authorTime != null && !info.hash.all { it == '0' }) {
                     clock.addActionListener {

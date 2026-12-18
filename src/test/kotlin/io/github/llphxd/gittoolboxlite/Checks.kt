@@ -16,6 +16,18 @@ fun main(args: Array<String>) {
         check(entries.first().hash == start.hash)
         check(historyStart(git("-C", "sub", "blame", "--porcelain", "-L", "1,1", "--", "示例 file")) == null)
         println("4 Git line history checks passed")
+        fun status() = parseChangedStatus(git("status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"))
+        check(status()?.changed == 1)
+        git("mv", "sample file", "renamed file")
+        check(status()?.changed == 2)
+        java.io.File("new file").writeText("new")
+        check(status()?.changed == 3)
+        val head = git("rev-parse", "HEAD")
+        git("remote", "add", "origin", java.io.File(".git/upstream.git").canonicalPath)
+        git(*fetchArguments.toTypedArray())
+        check(git("rev-parse", "refs/remotes/origin/main") == head)
+        check(git("rev-parse", "HEAD") == head && status()?.changed == 3)
+        println("5 local fetch and changed file checks passed")
         return
     }
     if (args.size == 1) {
@@ -122,6 +134,16 @@ fun main(args: Array<String>) {
     }
     check(keys.first().isNotEmpty() && keys.first() == keys.last())
     println("6 display, branch and localization checks passed")
+    check(commitLink("git@code-1.example.org:group/team/project.git", sha, "code-1.example.org")?.url ==
+        "https://code-1.example.org/group/team/project/-/commit/$sha")
+    check(commitLink("https://code.example.org/group/project", sha) == null)
+    check(commitLink("https://code.example.org.evil/a/b", sha, "code.example.org") == null)
+    check(!validHost("https://example.org") && !validHost("code.example.org:8443"))
+    check(!validHost("host..com") && !validHost("a.com/path"))
+    check(!Options().changes && Options().showUncommitted && !FetchOptions().enabled)
+    check(Sync("main", 1 to 2, changed = 3).display() == "main  ↑1 ↓2  Δ3")
+    check(parseChangedStatus("# branch.oid abc12345\u0000# branch.head main\u0000u conflict\u0000? a\nb\u0000")?.changed == 2)
+    println("8 remote and status checks passed")
     val roots = LineCache<Int>()
     val left = LineKey("/work/app/src/A.kt", 1, 0)
     val right = left.copy(path = "/work/app-lib/src/A.kt")
