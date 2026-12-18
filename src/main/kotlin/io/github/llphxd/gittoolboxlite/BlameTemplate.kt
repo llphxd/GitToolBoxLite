@@ -4,19 +4,23 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private val variable = Regex("""\{(author|hash|message|date|time_ago)}""")
+private val variable = Regex("""\{(author|hash|message|date|date_slash|time_ago)}""")
 private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+private val slashDateFormat = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm")
 
 // Resolve the original template only. A summary containing "{hash}" is literal text.
 fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
                  now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): String {
     if (template.isBlank() || hash.all { it == '0' }) return label(uncommitted, includeHash)
     return variable.replace(template) {
-        when (it.groupValues[1]) {
+        when (val key = it.groupValues[1]) {
             "author" -> author
             "hash" -> hash.take(8)
             "message" -> summary
-            "date" -> authorTime?.let { seconds -> dateFormat.format(Instant.ofEpochSecond(seconds).atZone(zone)) } ?: "—"
+            "date", "date_slash" -> authorTime?.let { seconds ->
+                val formatter = if (key == "date_slash") slashDateFormat else dateFormat
+                formatter.format(Instant.ofEpochSecond(seconds).atZone(zone))
+            } ?: "—"
             "time_ago" -> authorTime?.let { seconds -> relativeTime(now - seconds, chinese) } ?: "—"
             else -> it.value
         }

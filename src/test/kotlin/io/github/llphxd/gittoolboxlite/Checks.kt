@@ -50,7 +50,10 @@ fun main(args: Array<String>) {
     check(timed.copy(summary = "{time_ago}").render("{message}", "pending", true, true) == "{time_ago}")
     check(timed.copy(hash = "0".repeat(40)).render("{time_ago}", "pending", true, true) == "pending")
     check(timed.copy(authorTime = null).render("{time_ago}", "pending", true, true) == "—")
-    println("12 template checks passed")
+    check(formatted(0, format = "{date} | {date_slash}") == "1970-01-01 01:00 | 1970/01/01 01:00")
+    check(timed.render("{date_slash}", "pending", true, false, zone = java.time.ZoneOffset.ofHours(-2)) == "1969/12/31 23:00")
+    check(timed.copy(authorTime = null).render("{date_slash}", "pending", true, true) == "—")
+    println("15 template checks passed")
     check(parseBlame(sample("b".repeat(40)))?.label("Uncommitted", false) == "张 三 · fix: a b")
     val headers = "# branch.oid abc12345\n# branch.head main\n# branch.upstream origin/main\n"
     check(parseSync(headers + "# branch.ab +17 -4")?.display() == "main  ↑17 ↓4")
