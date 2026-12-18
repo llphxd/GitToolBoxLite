@@ -35,6 +35,22 @@ fun main(args: Array<String>) {
     check(parseBlame("fatal: error") == null)
     check(parseBlame("a".repeat(40) + " 1 1 1") == null)
     println("5 blame checks passed")
+    val timed = parseBlame(sample("a".repeat(40)).replace("summary ", "author-time 3600\nsummary "))!!
+    fun formatted(age: Long, zh: Boolean = true, format: String = "{time_ago}") =
+        timed.render(format, "pending", true, zh, 3600 + age, java.time.ZoneOffset.UTC)
+    check(formatted(7200, format = "") == timed.label("pending"))
+    check(formatted(0) == "刚刚")
+    check(formatted(60) == "1 分钟前")
+    check(formatted(7200) == "2 小时前")
+    check(formatted(86400) == "1 天前")
+    check(formatted(3600, false) == "1 hour ago")
+    check(formatted(7200, false) == "2 hours ago")
+    check(formatted(-60, false) == "just now")
+    check(formatted(0, format = "{author} {date} {hash} {message}") == "张 三 1970-01-01 01:00 aaaaaaaa fix: a b")
+    check(timed.copy(summary = "{time_ago}").render("{message}", "pending", true, true) == "{time_ago}")
+    check(timed.copy(hash = "0".repeat(40)).render("{time_ago}", "pending", true, true) == "pending")
+    check(timed.copy(authorTime = null).render("{time_ago}", "pending", true, true) == "—")
+    println("12 template checks passed")
     check(parseBlame(sample("b".repeat(40)))?.label("Uncommitted", false) == "张 三 · fix: a b")
     val headers = "# branch.oid abc12345\n# branch.head main\n# branch.upstream origin/main\n"
     check(parseSync(headers + "# branch.ab +17 -4")?.display() == "main  ↑17 ↓4")
@@ -50,7 +66,7 @@ fun main(args: Array<String>) {
     check(keys.first().isNotEmpty() && keys.first() == keys.last())
     println("6 display, branch and localization checks passed")
     var nanos = 0L
-    val cache = LineCache(2) { nanos }
+    val cache = LineCache<String>(2) { nanos }
     val key = LineKey("a", 3, 1)
     cache[key] = "first"
     check(cache[key.copy(stamp = 4)] == null)
@@ -72,7 +88,7 @@ fun main(args: Array<String>) {
     check(blameWindow(0, 1, AUTO_LIMIT + 1) == null)
     check(blameWindow(0, 1, 0) == null)
     check(blameWindow(1, 1, 5) == null)
-    val misses = LineCache(2, 5_000_000_000L) { nanos }
+    val misses = LineCache<String>(2, 5_000_000_000L) { nanos }
     misses[key] = ""
     check(misses[key] == "")
     nanos += 5_000_000_000L

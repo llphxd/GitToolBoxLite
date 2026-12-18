@@ -7,6 +7,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.editor.*
 import com.intellij.openapi.editor.colors.EditorFontType
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.openapi.editor.event.*
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.FileDocumentManager
@@ -54,6 +55,7 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     private var cancel: (() -> Unit)? = null
     private var closed = false
     private val timer = Timer(200) { lookup() }.apply { isRepeats = false }
+    private val clock = Timer(60_000, null)
     private val focus = object : FocusAdapter() {
         override fun focusGained(e: FocusEvent) = refresh()
         override fun focusLost(e: FocusEvent) = reset()
@@ -89,6 +91,8 @@ private class InlineSession(private val editor: Editor, private val project: Pro
 
     private fun reset() {
         timer.stop()
+        clock.stop()
+        clock.actionListeners.forEach(clock::removeActionListener)
         cancel?.invoke()
         cancel = null
         inlay?.dispose()
@@ -117,14 +121,26 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         if (file.fileType.isBinary) return
         val count = doc.lineCount - if (doc.charsSequence.lastOrNull() == '\n') 1 else 0
         val range = blameWindow(key.line, count, file.length) ?: return
-        cancel = blame.request(key, range) { label ->
-            if (current() == key) show(key, label)
+        cancel = blame.request(key, range) { info ->
+            if (current() == key) {
+                show(key, info.displayLabel())
+                if ("{time_ago}" in options().template && info.authorTime != null && !info.hash.all { it == '0' }) {
+                    clock.addActionListener {
+                        if (current() == key) show(key, info.displayLabel()) else reset()
+                    }
+                    clock.start()
+                }
+            }
         }
     }
 
     private fun show(key: LineKey, label: String) {
         val offset = doc.getLineEndOffset(key.line)
-        inlay = editor.inlayModel.addAfterLineEndElement(offset, false, Label("    " + if (label.length > 96) label.take(95) + "…" else label))
+        val text = "    " + if (label.length > 96) label.take(95) + "…" else label
+        if ((inlay?.renderer as? Label)?.text == text && inlay?.isValid == true) return
+        inlay?.dispose()
+        inlay = editor.inlayModel.addAfterLineEndElement(offset, false,
+            Label(text, commentKey(editor, key.line, offset)))
     }
 
     override fun dispose() {
@@ -134,7 +150,27 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     }
 }
 
-private class Label(private val text: String) : EditorCustomElementRenderer {
+// Inspect the last non-space token, including comments following executable code.
+internal fun commentKey(editor: Editor, line: Int, end: Int): TextAttributesKey? {
+    val doc = editor.document
+    val start = doc.getLineStartOffset(line)
+    val chars = doc.charsSequence
+    var offset = end - 1
+    while (offset >= start && chars[offset].isWhitespace()) offset--
+    if (offset < start) return null
+    val token = editor.highlighter.createIterator(offset)
+    if (token.atEnd()) return null
+    return token.textAttributesKeys.firstOrNull { key ->
+        generateSequence(key) { it.fallbackAttributeKey }.take(12).any {
+            it == DefaultLanguageHighlighterColors.LINE_COMMENT ||
+                it == DefaultLanguageHighlighterColors.BLOCK_COMMENT ||
+                it == DefaultLanguageHighlighterColors.DOC_COMMENT ||
+                it.externalName.contains("COMMENT", ignoreCase = true)
+        }
+    }
+}
+
+private class Label(val text: String, private val comment: TextAttributesKey?) : EditorCustomElementRenderer {
     private fun font(editor: Editor) = editor.colorsScheme.getFont(EditorFontType.PLAIN)
     override fun calcWidthInPixels(inlay: Inlay<*>): Int =
         inlay.editor.contentComponent.getFontMetrics(font(inlay.editor)).stringWidth(text).coerceAtLeast(1)
@@ -143,7 +179,7 @@ private class Label(private val text: String) : EditorCustomElementRenderer {
         val copy = g.create()
         try {
             copy.font = font(inlay.editor)
-            copy.color = JBColor.GRAY
+            copy.color = comment?.let { inlay.editor.colorsScheme.getAttributes(it)?.foregroundColor } ?: JBColor.GRAY
             copy.drawString(text, targetRegion.x, targetRegion.y + inlay.editor.ascent)
         } finally {
             copy.dispose()

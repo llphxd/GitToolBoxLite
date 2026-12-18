@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.llphxd"
-version = "0.3.0-dev"
+version = "0.4.0-dev"
 
 repositories {
     mavenCentral()

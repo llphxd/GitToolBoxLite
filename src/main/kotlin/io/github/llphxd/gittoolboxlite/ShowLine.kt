@@ -30,7 +30,7 @@ class ShowLine : AnAction() {
         object : Task.Backgroundable(event.project, "GitToolBoxLite", true) {
             private var message = msg("unavailable")
             override fun run(indicator: ProgressIndicator) {
-                message = queryBlock(owner, dir, name, line..line, indicator)?.get(line - 1) ?: message
+                message = queryBlock(owner, dir, name, line..line, indicator)?.get(line - 1)?.displayLabel() ?: message
             }
 
             override fun onSuccess() {
@@ -48,7 +48,7 @@ class ShowLine : AnAction() {
 internal fun gitPath(project: Project) = GitExecutableManager.getInstance().getPathToGit(project)
 
 internal fun queryBlock(project: Project, dir: String, name: String, oneBased: IntRange,
-                        indicator: ProgressIndicator): Map<Int, String>? {
+                        indicator: ProgressIndicator): Map<Int, Blame>? {
     indicator.checkCanceled()
     val command = GeneralCommandLine(gitPath(project), "--no-pager", "blame", "--porcelain",
         "-L", "${oneBased.first},${oneBased.last}", "--", name)
@@ -58,11 +58,7 @@ internal fun queryBlock(project: Project, dir: String, name: String, oneBased: I
         indicator.checkCanceled()
         when {
             result.isTimeout -> null
-            result.exitCode == 0 -> {
-                val unknown = msg("uncommitted")
-                val hash = options().hash
-                parseBlock(result.stdout).mapValues { it.value.label(unknown, hash).take(240) }
-            }
+            result.exitCode == 0 -> parseBlock(result.stdout)
             result.stderr.startsWith("fatal: no such path") ||
                 result.stderr.startsWith("fatal: not a git repository") -> emptyMap()
             else -> null

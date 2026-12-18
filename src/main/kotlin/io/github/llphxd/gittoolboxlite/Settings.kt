@@ -7,6 +7,9 @@ import com.intellij.openapi.options.Configurable
 import com.intellij.ui.TitledSeparator
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
+import com.intellij.ui.components.JBTextField
+import javax.swing.event.DocumentEvent
+import javax.swing.event.DocumentListener
 import com.intellij.util.messages.Topic
 import com.intellij.util.ui.FormBuilder
 import javax.swing.JComponent
@@ -17,7 +20,7 @@ private object Messages : DynamicBundle(Messages::class.java, "messages.LiteBund
 fun msg(key: String, vararg args: Any) = Messages.getMessage(key, *args)
 
 data class Options(var inline: Boolean = true, var delay: Int = 200,
-                   var hash: Boolean = true, var status: Boolean = true)
+                   var hash: Boolean = true, var status: Boolean = true, var template: String = "")
 
 fun interface SettingsListener {
     fun changed()
@@ -37,19 +40,33 @@ class LiteSettings : PersistentStateComponent<Options> {
 
 internal fun options() = service<LiteSettings>().state
 
+internal fun Blame.displayLabel(): String {
+    val settings = options()
+    return render(settings.template, msg("uncommitted"), settings.hash,
+        DynamicBundle.getLocale().language == "zh")
+}
+
 class LiteConfigurable : Configurable {
     private val enabled = JBCheckBox(msg("enable"))
+    private val template = JBTextField(32).apply { emptyText.text = msg("default.template") }
     private val hash = JBCheckBox(msg("hash"))
     private val delay = JSpinner(SpinnerNumberModel(200, 50, 2000, 50))
     private val status = JBCheckBox(msg("show.status"))
 
     override fun getDisplayName() = "GitToolBoxLite"
     override fun createComponent(): JComponent {
+        template.document.addDocumentListener(object : DocumentListener {
+            override fun insertUpdate(e: DocumentEvent) = updateControls()
+            override fun removeUpdate(e: DocumentEvent) = updateControls()
+            override fun changedUpdate(e: DocumentEvent) = updateControls()
+        })
         enabled.addItemListener { updateControls() }
         reset()
         return FormBuilder.createFormBuilder()
             .addComponent(TitledSeparator(msg("inline")))
             .addComponent(enabled)
+            .addLabeledComponent(msg("template"), template)
+            .addComponent(JBLabel(msg("variables")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
             .addComponent(hash)
             .addLabeledComponent(msg("delay"), delay)
             .addComponent(TitledSeparator(msg("status")), 18)
@@ -59,15 +76,17 @@ class LiteConfigurable : Configurable {
     }
 
     private fun updateControls() {
-        hash.isEnabled = enabled.isSelected
+        template.isEnabled = enabled.isSelected
+        hash.isEnabled = enabled.isSelected && template.text.isBlank()
         delay.isEnabled = enabled.isSelected
     }
 
-    private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected)
+    private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim())
     override fun isModified() = selection() != options()
     override fun reset() {
         val value = options()
         enabled.isSelected = value.inline
+        template.text = value.template
         hash.isSelected = value.hash
         delay.value = value.delay
         status.isSelected = value.status

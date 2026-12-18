@@ -15,14 +15,14 @@ import java.io.File
 class BlameService(private val project: Project) : Disposable {
     private val app = ApplicationManager.getApplication()
     private val pool = AppExecutorUtil.createBoundedApplicationPoolExecutor("GitToolBoxLite.Blame", 2)
-    private val cache = LineCache(2048)
-    private val misses = LineCache(128, 5_000_000_000L)
+    private val cache = LineCache<Blame>(2048)
+    private val misses = LineCache<Boolean>(128, 5_000_000_000L)
     private val pending = mutableMapOf<Block, Request>()
 
     private data class Block(val file: LineKey, val range: IntRange)
     private class Request {
         val indicator = EmptyProgressIndicator()
-        val callbacks = mutableMapOf<(String) -> Unit, Int>()
+        val callbacks = mutableMapOf<(Blame) -> Unit, Int>()
     }
 
     init {
@@ -38,7 +38,7 @@ class BlameService(private val project: Project) : Disposable {
         pending.clear()
     }
 
-    fun request(key: LineKey, range: IntRange, show: (String) -> Unit): (() -> Unit)? {
+    fun request(key: LineKey, range: IntRange, show: (Blame) -> Unit): (() -> Unit)? {
         cache[key]?.let { show(it); return null }
         val file = key.copy(line = -1)
         if (misses[file] != null) return null
@@ -48,7 +48,7 @@ class BlameService(private val project: Project) : Disposable {
             pool.execute {
                 if (request.indicator.isCanceled) return@execute
                 val path = File(key.path)
-                var result: Map<Int, String>? = null
+                var result: Map<Int, Blame>? = null
                 try {
                     result = queryBlock(project, path.parent, path.name,
                         (range.first + 1)..(range.last + 1), request.indicator)
@@ -65,9 +65,9 @@ class BlameService(private val project: Project) : Disposable {
         }
     }
 
-    private fun complete(block: Block, job: Request, result: Map<Int, String>?) {
+    private fun complete(block: Block, job: Request, result: Map<Int, Blame>?) {
         if (!pending.remove(block, job) || result == null || project.isDisposed) return
-        if (result.isEmpty()) misses[block.file] = ""
+        if (result.isEmpty()) misses[block.file] = true
         for ((line, label) in result) cache[block.file.copy(line = line)] = label
         job.callbacks.forEach { (show, line) -> result[line]?.let(show) }
         job.callbacks.clear()

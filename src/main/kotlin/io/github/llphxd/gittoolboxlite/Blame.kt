@@ -1,6 +1,6 @@
 package io.github.llphxd.gittoolboxlite
 
-data class Blame(val author: String, val summary: String, val hash: String) {
+data class Blame(val author: String, val summary: String, val hash: String, val authorTime: Long? = null) {
     fun label(uncommitted: String, includeHash: Boolean = true) = if (hash.all { it == '0' }) uncommitted
                   else if (!includeHash) "$author · $summary"
                   else "$author · ${hash.take(8)} · $summary"
@@ -15,22 +15,25 @@ fun parseBlock(output: String): Map<Int, Blame> {
     val lines = mutableMapOf<Int, Blame>()
     var hash = ""
     var target = 0
+    var time: Long? = null
     var author: String? = null
     var summary: String? = null
     for (line in output.lineSequence()) {
         when {
             line.startsWith('\t') -> {
                 val info = commits[hash] ?: if (author != null && summary != null)
-                    Blame(author, summary, hash).also { commits[hash] = it } else null
+                    Blame(author, summary, hash, time).also { commits[hash] = it } else null
                 if (target > 0 && info != null) lines[target - 1] = info
                 target = 0
             }
+            line.startsWith("author-time ") -> time = line.substringAfter(' ').toLongOrNull()
             line.startsWith("author ") -> author = line.substring(7).take(240)
             line.startsWith("summary ") -> summary = line.substring(8).take(240)
             else -> {
                 val match = header.matchEntire(line) ?: continue
                 hash = match.groupValues[1]
                 target = match.groupValues[2].toIntOrNull() ?: 0
+                time = null
                 author = null
                 summary = null
             }
