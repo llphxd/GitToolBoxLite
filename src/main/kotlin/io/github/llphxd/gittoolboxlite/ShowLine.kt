@@ -9,13 +9,16 @@ import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.project.Project
+import git4idea.config.GitExecutableManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.util.text.StringUtil
 
 class ShowLine : AnAction() {
     override fun actionPerformed(event: AnActionEvent) {
         val editor = event.getData(CommonDataKeys.EDITOR) ?: return
-        if (!TrustedProjects.isProjectTrusted(editor.project ?: return)) return
+        val owner = editor.project ?: return
+        if (!TrustedProjects.isProjectTrusted(owner)) return
         val doc = editor.document
         val manager = FileDocumentManager.getInstance()
         val file = manager.getFile(doc)?.takeIf { it.isInLocalFileSystem } ?: return
@@ -27,7 +30,7 @@ class ShowLine : AnAction() {
         object : Task.Backgroundable(event.project, "GitToolBoxLite", true) {
             private var message = msg("unavailable")
             override fun run(indicator: ProgressIndicator) {
-                message = queryLine(dir, name, line, indicator) ?: message
+                message = queryBlock(owner, dir, name, line..line, indicator)?.get(line - 1) ?: message
             }
 
             override fun onSuccess() {
@@ -42,13 +45,28 @@ class ShowLine : AnAction() {
     }
 }
 
-internal fun queryLine(dir: String, name: String, line: Int, indicator: ProgressIndicator): String? {
+internal fun gitPath(project: Project) = GitExecutableManager.getInstance().getPathToGit(project)
+
+internal fun queryBlock(project: Project, dir: String, name: String, oneBased: IntRange,
+                        indicator: ProgressIndicator): Map<Int, String>? {
     indicator.checkCanceled()
-    val command = GeneralCommandLine("git", "--no-pager", "blame", "--line-porcelain",
-        "-L", "$line,$line", "--", name).withWorkDirectory(dir).withCharset(Charsets.UTF_8)
+    val command = GeneralCommandLine(gitPath(project), "--no-pager", "blame", "--porcelain",
+        "-L", "${oneBased.first},${oneBased.last}", "--", name)
+        .withWorkDirectory(dir).withCharset(Charsets.UTF_8).withEnvironment("LC_ALL", "C")
     return try {
         val result = CapturingProcessHandler(command).runProcessWithProgressIndicator(indicator, 5000, true)
-        if (!result.isTimeout && result.exitCode == 0) parseBlame(result.stdout)?.label(msg("uncommitted"), options().hash)?.take(240) else null
+        indicator.checkCanceled()
+        when {
+            result.isTimeout -> null
+            result.exitCode == 0 -> {
+                val unknown = msg("uncommitted")
+                val hash = options().hash
+                parseBlock(result.stdout).mapValues { it.value.label(unknown, hash).take(240) }
+            }
+            result.stderr.startsWith("fatal: no such path") ||
+                result.stderr.startsWith("fatal: not a git repository") -> emptyMap()
+            else -> null
+        }
     } catch (_: ExecutionException) {
         null
     }

@@ -2,8 +2,8 @@
     <id>io.github.llphxd.gittoolboxlite</id>
     <name>GitToolBoxLite</name>
     <vendor>llphxd</vendor>
-    <version>0.2.0-dev</version>
-    <idea-version since-build="263" until-build="263.*"/>
+    <version>0.3.0-dev</version>
+    <idea-version since-build="262" until-build="263.*"/>
     <resource-bundle>messages.LiteBundle</resource-bundle>
     <description><![CDATA[Inline Git blame and branch ahead/behind counts.<br/>行尾提交信息与分支领先、落后数量。]]></description>
     <depends>com.intellij.modules.platform</depends>

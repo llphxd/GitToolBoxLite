@@ -68,7 +68,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
         val indicator = EmptyProgressIndicator()
         running = indicator
         app.executeOnPooledThread {
-            val result = readSync(dir, indicator)
+            val result = readSync(project, dir, indicator)
             app.invokeLater {
                 if (running === indicator && !project.isDisposed) publish(result)
             }
@@ -90,10 +90,10 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
     }
 }
 
-fun readSync(dir: String, indicator: EmptyProgressIndicator): Sync? {
+fun readSync(project: Project, dir: String, indicator: EmptyProgressIndicator): Sync? {
     indicator.checkCanceled()
     // Limit status to a nonexistent path so Git only needs to report branch headers.
-    val command = GeneralCommandLine("git", "--no-optional-locks", "status", "--porcelain=v2",
+    val command = GeneralCommandLine(gitPath(project), "--no-optional-locks", "status", "--porcelain=v2",
         "--branch", "--ahead-behind", "--untracked-files=no", "--", ":(top,literal).git/HEAD")
         .withWorkDirectory(dir).withCharset(Charsets.UTF_8)
     return try {

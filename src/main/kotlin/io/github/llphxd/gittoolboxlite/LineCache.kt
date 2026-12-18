@@ -3,12 +3,12 @@ package io.github.llphxd.gittoolboxlite
 data class LineKey(val path: String, val stamp: Long, val line: Int)
 
 // Confined to the editor's event thread. Cache only the short display text.
-class LineCache(private val capacity: Int = 64, private val now: () -> Long = System::nanoTime) {
+class LineCache(private val capacity: Int = 64, private val ttl: Long = 30_000_000_000L, private val now: () -> Long = System::nanoTime) {
     private val entries = LinkedHashMap<LineKey, Pair<Long, String>>(capacity, 0.75f, true)
 
     operator fun get(key: LineKey): String? {
         val (created, label) = entries[key] ?: return null
-        if (now() - created < 30_000_000_000L) return label
+        if (now() - created < ttl) return label
         entries.remove(key)
         return null
     }
@@ -19,4 +19,18 @@ class LineCache(private val capacity: Int = 64, private val now: () -> Long = Sy
     }
 
     fun clear() = entries.clear()
+}
+
+const val AUTO_LIMIT = 2L * 1024 * 1024
+
+// All internal lines are zero-based. Do not request a phantom line after a final LF.
+fun blameWindow(line: Int, count: Int, bytes: Long): IntRange? {
+    if (bytes !in 1..AUTO_LIMIT || line !in 0 until count) return null
+    val width = when {
+        bytes > 512 * 1024 -> 1
+        bytes <= 64 * 1024 && count <= 128 -> 128
+        else -> 64
+    }
+    val first = line / width * width
+    return first until minOf(first + width, count)
 }

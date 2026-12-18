@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.llphxd"
-version = "0.2.0-dev"
+version = "0.3.0-dev"
 
 repositories {
     mavenCentral()
@@ -24,7 +24,7 @@ intellijPlatform {
     buildSearchableOptions = false
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "263"
+            sinceBuild = "262"
             untilBuild = "263.*"
         }
     }

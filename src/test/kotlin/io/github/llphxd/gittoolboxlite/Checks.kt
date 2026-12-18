@@ -1,6 +1,17 @@
 package io.github.llphxd.gittoolboxlite
 
+private fun parseBlame(output: String) = parseBlock(output).values.firstOrNull()
+
 fun main(args: Array<String>) {
+    if (args.size == 1) {
+        val lines = parseBlock(java.io.File(args[0]).readText())
+        check(lines.keys.toList() == listOf(0, 1, 2))
+        check(lines[0]?.summary == "initial test")
+        check(lines[1]?.hash == "0".repeat(40))
+        check(lines[2] == lines[0])
+        println("4 multi-line Git checks passed")
+        return
+    }
     if (args.size == 4) {
         val states = args.map { parseSync(java.io.File(it).readText()) ?: error("Missing branch") }
         check(states[0].reason == "upstream" && states[0].counts == null)
@@ -54,4 +65,19 @@ fun main(args: Array<String>) {
     cache.clear()
     check(cache[key] == null)
     println("6 cache checks passed")
+    check(blameWindow(3, 100, 1000) == 0..99)
+    check(blameWindow(64, 3000, 50000) == 64..127)
+    check(blameWindow(129, 130, 50000) == 128..129)
+    check(blameWindow(25, 3000, AUTO_LIMIT) == 25..25)
+    check(blameWindow(0, 1, AUTO_LIMIT + 1) == null)
+    check(blameWindow(0, 1, 0) == null)
+    check(blameWindow(1, 1, 5) == null)
+    val misses = LineCache(2, 5_000_000_000L) { nanos }
+    misses[key] = ""
+    check(misses[key] == "")
+    nanos += 5_000_000_000L
+    check(misses[key] == null)
+    val repeated = sample("a".repeat(40)) + "\n" + "a".repeat(40) + " 2 2\n\tsummary misleading"
+    check(parseBlock(repeated)[1]?.summary == "fix: a b")
+    println("10 window, negative cache and compact format checks passed")
 }

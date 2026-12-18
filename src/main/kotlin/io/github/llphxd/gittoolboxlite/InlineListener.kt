@@ -11,7 +11,6 @@ import com.intellij.openapi.editor.event.*
 import com.intellij.openapi.editor.markup.TextAttributes
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileDocumentManagerListener
-import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
@@ -50,9 +49,9 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     private val app = ApplicationManager.getApplication()
     private val doc = editor.document
     private val files = FileDocumentManager.getInstance()
-    private val cache = LineCache()
+    private val blame = project.service<BlameService>()
     private var inlay: Inlay<*>? = null
-    private var running: EmptyProgressIndicator? = null
+    private var cancel: (() -> Unit)? = null
     private var closed = false
     private val timer = Timer(200) { lookup() }.apply { isRepeats = false }
     private val focus = object : FocusAdapter() {
@@ -62,7 +61,6 @@ private class InlineSession(private val editor: Editor, private val project: Pro
 
     init {
         app.messageBus.connect(this).subscribe(settingsChanged, SettingsListener {
-            cache.clear()
             refresh()
         })
         editor.contentComponent.addFocusListener(focus)
@@ -73,7 +71,6 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         }, this)
         doc.addDocumentListener(object : DocumentListener {
             override fun documentChanged(event: DocumentEvent) {
-                cache.clear()
                 reset()
             }
         }, this)
@@ -84,7 +81,6 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         })
         project.messageBus.connect(this).subscribe(GitRepository.GIT_REPO_CHANGE, git4idea.repo.GitRepositoryChangeListener {
             app.invokeLater {
-                cache.clear()
                 refresh()
             }
         })
@@ -93,8 +89,8 @@ private class InlineSession(private val editor: Editor, private val project: Pro
 
     private fun reset() {
         timer.stop()
-        running?.cancel()
-        running = null
+        cancel?.invoke()
+        cancel = null
         inlay?.dispose()
         inlay = null
     }
@@ -117,20 +113,12 @@ private class InlineSession(private val editor: Editor, private val project: Pro
 
     private fun lookup() {
         val key = current() ?: return
-        cache[key]?.let { return show(key, it) }
         val file = files.getFile(doc) ?: return
-        val dir = file.parent?.path ?: return
-        val name = file.name
-        val indicator = EmptyProgressIndicator()
-        running = indicator
-        app.executeOnPooledThread {
-            val label = queryLine(dir, name, key.line + 1, indicator) ?: return@executeOnPooledThread
-            app.invokeLater {
-                if (running === indicator && current() == key) {
-                    cache[key] = label
-                    show(key, label)
-                }
-            }
+        if (file.fileType.isBinary) return
+        val count = doc.lineCount - if (doc.charsSequence.lastOrNull() == '\n') 1 else 0
+        val range = blameWindow(key.line, count, file.length) ?: return
+        cancel = blame.request(key, range) { label ->
+            if (current() == key) show(key, label)
         }
     }
 

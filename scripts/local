@@ -20,13 +20,15 @@ trap 'rm -rf -- "$fixture"' EXIT
 (
   cd "$fixture"
   git init -q -b main
-  printf 'first\nsecond\n' > 'sample file'
+  printf 'first\nsecond\nthird\n' > 'sample file'
   git add 'sample file'
   git -c user.name=Tester -c user.email=tester@example.invalid -c commit.gpgSign=false -c core.hooksPath=/dev/null commit -qm 'initial test'
   query() { git --no-pager blame --line-porcelain -L 2,2 -- 'sample file'; }
   query > before.txt
-  printf 'first\nchanged\n' > 'sample file'
+  printf 'first\nchanged\nthird\n' > 'sample file'
   query > after.txt
+  git blame --porcelain -L 1,3 -- 'sample file' > block.txt
+  "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt block.txt
   "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt before.txt after.txt
   status_headers() {
     git --no-optional-locks status --porcelain=v2 --branch --ahead-behind --untracked-files=no -- ':(top,literal).git/HEAD'
