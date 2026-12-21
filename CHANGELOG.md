@@ -1,5 +1,10 @@
 # GitToolBoxLite
 
+## 1.0.0-rc.3
+
+- 移除「精简」预设和短哈希开关，保留已有模板。选择「详细」或插入 `{hash}` 可显示短哈希。
+- Removed the Compact preset and hash checkbox. Existing formats are preserved. Use Detailed or insert `{hash}`.
+
 ## 1.0.0-rc.2
 
 - 默认模板可直接编辑。点击「默认」会填回完整内容。保留已有自定义模板和行尾提示延迟。

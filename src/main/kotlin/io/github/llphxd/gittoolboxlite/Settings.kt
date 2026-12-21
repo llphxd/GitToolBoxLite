@@ -54,7 +54,7 @@ class LiteSettings : PersistentStateComponent<Options> {
     @Volatile private var value = Options()
     override fun getState() = value
     override fun loadState(state: Options) {
-        value = state.copy(delay = state.delay.coerceIn(50, 2000), hoverDelay = state.hoverDelay.coerceIn(100, 2000))
+        value = state.normalizedTemplate().copy(delay = state.delay.coerceIn(50, 2000), hoverDelay = state.hoverDelay.coerceIn(100, 2000))
     }
 }
 
@@ -108,10 +108,8 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
     }
     private val sample = Blame("Alex", msg("example"), "a3f8c921", java.time.Instant.now().epochSecond - 7200)
     private val template = JBTextField(32)
-    private val hash = JBCheckBox(msg("hash"))
     private val presets = listOf(
         "preset.default" to DEFAULT_FORMAT,
-        "preset.compact" to "{author} • {message}",
         "preset.detail" to HASH_FORMAT,
         "preset.relative" to "{author}, {time_ago} • {message}"
     ).map { (key, format) ->
@@ -145,9 +143,6 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         })
         automatic.addItemListener { updateControls() }
         status.addItemListener { updateControls() }
-        hash.addActionListener {
-            template.text = templateText("", hash.isSelected)
-        }
         hover.addItemListener { updateControls() }
         enabled.addItemListener { updateControls() }
         reset()
@@ -170,7 +165,6 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
                 add(restore)
             })
             .addLabeledComponent(msg("preview"), preview)
-            .addComponent(hash)
             .addComponent(TitledSeparator(msg("status")), 12)
             .addComponent(status)
             .addComponent(changes)
@@ -183,7 +177,7 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
     }
 
     private fun updateControls() {
-        val parts = sample.segments(template.text.trim(), "", hash.isSelected, DynamicBundle.getLocale().language == "zh")
+        val parts = sample.segments(template.text.trim(), "", false, DynamicBundle.getLocale().language == "zh")
         preview.segments = parts.shortened()
         preview.text = preview.segments.joinToString("") { it.text }
         preview.font = EditorColorsManager.getInstance().globalScheme.getFont(EditorFontType.ITALIC)
@@ -198,14 +192,11 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         hover.isEnabled = enabled.isSelected
         hoverDelay.isEnabled = enabled.isSelected && hover.isSelected
         template.isEnabled = enabled.isSelected
-        val text = template.text.trim()
-        if (text.isNotEmpty()) hash.isSelected = "{hash}" in text
-        hash.isEnabled = enabled.isSelected && (text.isEmpty() || text == DEFAULT_FORMAT || text == HASH_FORMAT)
         delay.isEnabled = enabled.isSelected
     }
 
     private fun rgb(part: Part) = colors.getValue(part).selectedColor?.rgb?.and(0xFFFFFF) ?: part.rgb
-    private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim(),
+    private fun selection() = Options(enabled.isSelected, delay.value as Int, false, status.isSelected, template.text.trim(),
         hover.isSelected, hoverDelay.value as Int, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR),
         uncommitted.isSelected, changes.isSelected, gitlab.text.trim().lowercase()).normalizedTemplate()
     private fun schedule() = FetchOptions(automatic.isSelected, interval.value as Int)
@@ -221,7 +212,6 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         enabled.isSelected = value.inline
         hover.isSelected = value.hover
         hoverDelay.value = value.hoverDelay
-        hash.isSelected = value.hash
         template.text = templateText(value.template, value.hash)
         delay.value = value.delay
         status.isSelected = value.status

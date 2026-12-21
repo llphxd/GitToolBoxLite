@@ -20,12 +20,10 @@ internal const val HASH_FORMAT = "{author}, {date_slash} • {hash} • {message
 internal fun templateText(template: String, includeHash: Boolean) =
     template.ifBlank { if (includeHash) HASH_FORMAT else DEFAULT_FORMAT }
 
-// Keep the empty persisted value for built-in formats used by earlier versions.
-internal fun Options.normalizedTemplate(): Options = when (val text = template.trim()) {
-    DEFAULT_FORMAT -> copy(template = "", hash = false)
-    HASH_FORMAT -> copy(template = "", hash = true)
-    "" -> copy(template = "")
-    else -> copy(template = text, hash = "{hash}" in text)
+// Migrate the former checkbox to an explicit template without changing custom formats.
+internal fun Options.normalizedTemplate(): Options {
+    val format = templateText(template.trim(), hash)
+    return copy(template = if (format == DEFAULT_FORMAT) "" else format, hash = false)
 }
 
 fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
