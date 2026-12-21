@@ -48,6 +48,9 @@ class BlameService(private val project: Project) : Disposable {
         }
     }
 
+    // EDT only. A miss here must never enqueue a Git process.
+    internal fun cached(key: LineKey): Blame? = cache[key]
+
     fun request(key: LineKey, range: IntRange, show: (Blame) -> Unit): (() -> Unit)? {
         if (project.isDisposed || pool.isShutdown) return null
         cache[key]?.let { show(it); return null }

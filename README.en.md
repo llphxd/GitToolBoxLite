@@ -10,11 +10,11 @@ See who last changed a line, when they changed it, and what the commit said. Fol
 
 This unsigned release candidate is for testing. No release has been published.
 
-Version 1.0.0-rc.3 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundled Git plugin and configure a local Git executable.
+Version 1.0.0-rc.4 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundled Git plugin and configure a local Git executable.
 
-1. Obtain or build `GitToolBoxLite-1.0.0-rc.3.zip`. Keep the ZIP intact.
+1. Obtain or build `GitToolBoxLite-1.0.0-rc.4.zip`. Keep the ZIP intact.
 2. Open **Settings → Plugins → Gear → Install Plugin from Disk**, select the ZIP and follow the IDE prompts.
-3. Open a tracked text file in a trusted Git project. Pause on a line for 200 ms to see the author, local date and subject.
+3. Open a tracked text file in a trusted Git project. Pause on a line to see the author, local date and subject.
 
 ## Explore a line
 
@@ -39,7 +39,7 @@ Open **Settings → Version Control → GitToolBoxLite**. [View the settings pan
 
 Automatic fetch is **off by default**. Enable it per trusted project to fetch each mapped repository's origin every 5–240 minutes (default 15). The first fetch waits a full interval. It does not merge changes. Authentication must already be configured. Native Push, Pull and Fetch can contact remotes when invoked. Commit links use the origin URL and open in your browser on request. One exact self-hosted GitLab hostname can be configured without a protocol, path or port. Other display settings apply across projects.
 
-At most two automatic blame jobs run per project. Small files are read in full, larger files in blocks of 64 lines, and files over 512 KiB one line at a time. Above 2 MiB, use **Show Line Blame** manually. The project cache holds up to 2,048 lines for 30 seconds. Repository changes invalidate affected paths.
+Rapid caret events are coalesced for about 12 ms. Cached results display immediately after that. A cache miss waits 200 ms from the last movement (configurable from 50 to 2,000 ms) before querying Git. There is no speculative preloading. At most two automatic blame jobs run per project. Small files are read in full, larger files in blocks of 64 lines, and files over 512 KiB one line at a time. Above 2 MiB, use **Show Line Blame** manually. The project cache holds up to 2,048 lines for 30 seconds. Repository changes invalidate affected paths.
 
 ## Build on macOS
 

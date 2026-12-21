@@ -170,6 +170,12 @@ fun main(args: Array<String>) {
     check(withinRoot("/work/app", "/"))
     check(!withinRoot("/work/app2", "/work/app"))
     println("6 repository scope checks passed")
+    check(remainingDelay(200, CACHE_WAIT_MS * 1_000_000L) == 188)
+    check(remainingDelay(200, 199_999_999L) == 1)
+    check(remainingDelay(200, 200_000_000L) == 0)
+    check(remainingDelay(50, 300_000_000L) == 0)
+    check(remainingDelay(2000, 10_000_000L) == 1990)
+    println("5 cache miss delay checks passed")
     var nanos = 0L
     val details = TimedCache<CommitKey, CommitDetails>(64) { nanos }
     val commit = CommitKey("one", sha)

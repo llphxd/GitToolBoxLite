@@ -56,7 +56,8 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     private var cancel: (() -> Unit)? = null
     private var closed = false
     private val hover = CommitHover(editor, project)
-    private val timer = Timer(200) { lookup() }.apply { isRepeats = false }
+    private var movedAt = 0L
+    private val timer = Timer(CACHE_WAIT_MS) { lookup() }.apply { isRepeats = false }
     private val clock = Timer(60_000, null)
     private val focus = object : FocusAdapter() {
         override fun focusGained(e: FocusEvent) = refresh()
@@ -93,10 +94,12 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     }
 
     private fun reset() {
-        hover.clear()
+        if (inlay != null) hover.clear()
         timer.stop()
-        clock.stop()
-        clock.actionListeners.forEach(clock::removeActionListener)
+        if (clock.isRunning) {
+            clock.stop()
+            clock.actionListeners.forEach(clock::removeActionListener)
+        }
         cancel?.invoke()
         cancel = null
         inlay?.dispose()
@@ -107,7 +110,8 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         if (closed || editor.isDisposed || project.isDisposed) return
         reset()
         if (editor.contentComponent.isFocusOwner && options().inline) {
-            timer.initialDelay = options().delay
+            movedAt = System.nanoTime()
+            timer.initialDelay = CACHE_WAIT_MS
             timer.restart()
         }
     }
@@ -125,17 +129,31 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         if (file.fileType.isBinary) return
         val count = doc.lineCount - if (doc.charsSequence.lastOrNull() == '\n') 1 else 0
         val range = blameWindow(key.line, count, file.length) ?: return
-        cancel = blame.request(key, range) { info ->
-            if (current() == key) {
-                if (!options().showUncommitted && info.hash.all { it == '0' }) return@request
-                show(key, info)
-                if ("{time_ago}" in options().template && info.authorTime != null && !info.hash.all { it == '0' }) {
-                    clock.addActionListener {
-                        if (current() == key) show(key, info) else reset()
-                    }
-                    clock.start()
-                }
+        val remaining = remainingDelay(options().delay, System.nanoTime() - movedAt)
+        if (remaining > 0) {
+            val hit = blame.cached(key)
+            if (hit != null) display(key, hit)
+            else {
+                timer.initialDelay = remaining
+                timer.restart()
             }
+            return
+        }
+        // Recheck the cache inside request: another editor may have filled it.
+        cancel = blame.request(key, range) { info ->
+            if (current() == key) display(key, info)
+        }
+    }
+
+    private fun display(key: LineKey, info: Blame) {
+        val committed = info.hash.any { it != '0' }
+        if (!committed && !options().showUncommitted) return
+        show(key, info)
+        if ("{time_ago}" in options().template && info.authorTime != null && committed) {
+            clock.addActionListener {
+                if (current() == key) show(key, info) else reset()
+            }
+            clock.start()
         }
     }
 
@@ -145,8 +163,10 @@ private class InlineSession(private val editor: Editor, private val project: Pro
             DynamicBundle.getLocale().language == "zh").shortened()
         val offset = doc.getLineEndOffset(key.line)
         if ((inlay?.renderer as? Label)?.segments == segments && inlay?.isValid == true) return
-        inlay?.dispose()
-        hover.clear()
+        if (inlay != null) {
+            hover.clear()
+            inlay?.dispose()
+        }
         inlay = editor.inlayModel.addAfterLineEndElement(offset, false,
             Label(segments, settings, commentKey(editor, key.line, offset)))
         if (options().hover && info.hash.any { it != '0' }) inlay?.let { hover.attach(it, info) }

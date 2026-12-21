@@ -1,5 +1,10 @@
 # GitToolBoxLite
 
+## 1.0.0-rc.4
+
+- 合并连续换行事件，优先显示缓存结果。未命中时沿用原有查询延迟，不预加载。
+- Coalesce caret changes and show cached blame early. Cache misses retain the configured delay without preloading.
+
 ## 1.0.0-rc.3
 
 - 移除「精简」预设和短哈希开关，保留已有模板。选择「详细」或插入 `{hash}` 可显示短哈希。
