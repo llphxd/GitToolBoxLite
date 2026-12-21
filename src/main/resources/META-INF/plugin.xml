@@ -2,7 +2,7 @@
     <id>io.github.llphxd.gittoolboxlite</id>
     <name>GitToolBoxLite</name>
     <vendor>llphxd</vendor>
-    <version>1.0.0-rc.1</version>
+    <version>1.0.0-rc.2</version>
     <idea-version since-build="261" until-build="263.*"/>
     <resource-bundle>messages.LiteBundle</resource-bundle>
     <description><![CDATA[
@@ -17,9 +17,9 @@
         支持自定义模板和配色、分支同步状态及按项目开启自动 Fetch。
     ]]></description>
     <change-notes><![CDATA[
-        First release candidate with English and Simplified Chinese UI, multi-repository support,
+        Release candidate with editable default templates, English and Simplified Chinese UI, multi-repository support,
         and commit links for GitHub, GitLab and Gitee.<br/>
-        首个发布候选版，支持中英文界面、多仓库和提交网页跳转。
+        修复默认模板无法直接编辑的问题，支持中英文界面、多仓库和提交网页跳转。
     ]]></change-notes>
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>

@@ -17,6 +17,17 @@ internal data class Segment(val text: String, val part: Part)
 internal const val DEFAULT_FORMAT = "{author}, {date_slash} • {message}"
 internal const val HASH_FORMAT = "{author}, {date_slash} • {hash} • {message}"
 
+internal fun templateText(template: String, includeHash: Boolean) =
+    template.ifBlank { if (includeHash) HASH_FORMAT else DEFAULT_FORMAT }
+
+// Keep the empty persisted value for built-in formats used by earlier versions.
+internal fun Options.normalizedTemplate(): Options = when (val text = template.trim()) {
+    DEFAULT_FORMAT -> copy(template = "", hash = false)
+    HASH_FORMAT -> copy(template = "", hash = true)
+    "" -> copy(template = "")
+    else -> copy(template = text, hash = "{hash}" in text)
+}
+
 fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
                  now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): String =
     segments(template, uncommitted, includeHash, chinese, now, zone).joinToString("") { it.text }
@@ -25,7 +36,7 @@ fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, ch
 internal fun Blame.segments(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
                             now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): List<Segment> {
     if (hash.all { it == '0' }) return listOf(Segment(uncommitted, Part.SEPARATOR))
-    val format = template.ifBlank { if (includeHash) HASH_FORMAT else DEFAULT_FORMAT }
+    val format = templateText(template, includeHash)
     return buildList {
         var start = 0
         for (match in variable.findAll(format)) {

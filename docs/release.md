@@ -1,4 +1,4 @@
-# GitToolBoxLite 1.0.0-rc.1 发布检查
+# GitToolBoxLite 1.0.0-rc.2 发布检查
 
 当前为测试候选版，未签名、未发布。下表记录此前 1.0.0 本地预检包的结果，候选包需单独核验。
 
@@ -24,7 +24,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 ./scripts/local
 ./scripts/dev check buildPlugin verifyPluginStructure
 ./scripts/check-package
-(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.1.zip.sha256)
+(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.2.zip.sha256)
 ```
 
 正式分发使用 build/distributions 中的 ZIP。build/local 仅供离线开发测试。校验文件需和目标安装包配套生成，不要沿用旧构建的摘要。
@@ -33,7 +33,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 ```sh
 "$IDE_CONTENTS/jbr/Contents/Home/bin/java" -jar "$VERIFIER_JAR" check-plugin \
-  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.1.zip" "$IDE_CONTENTS" \
+  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.2.zip" "$IDE_CONTENTS" \
   -offline -verification-reports-dir "$PWD/build/verifier-final"
 ```
 

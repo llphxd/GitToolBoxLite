@@ -107,16 +107,15 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         }
     }
     private val sample = Blame("Alex", msg("example"), "a3f8c921", java.time.Instant.now().epochSecond - 7200)
-    private val template = JBTextField(32).apply { emptyText.text = DEFAULT_FORMAT }
+    private val template = JBTextField(32)
     private val hash = JBCheckBox(msg("hash"))
     private val presets = listOf(
-        "preset.default" to "",
+        "preset.default" to DEFAULT_FORMAT,
         "preset.compact" to "{author} • {message}",
-        "preset.detail" to "{author}, {date_slash} • {hash} • {message}",
+        "preset.detail" to HASH_FORMAT,
         "preset.relative" to "{author}, {time_ago} • {message}"
     ).map { (key, format) ->
         ActionLink(msg(key)) {
-            if (format.isEmpty()) hash.isSelected = false
             template.text = format
             template.requestFocusInWindow()
             template.caretPosition = format.length
@@ -146,7 +145,9 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         })
         automatic.addItemListener { updateControls() }
         status.addItemListener { updateControls() }
-        hash.addItemListener { updateControls() }
+        hash.addActionListener {
+            template.text = templateText("", hash.isSelected)
+        }
         hover.addItemListener { updateControls() }
         enabled.addItemListener { updateControls() }
         reset()
@@ -197,17 +198,18 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         hover.isEnabled = enabled.isSelected
         hoverDelay.isEnabled = enabled.isSelected && hover.isSelected
         template.isEnabled = enabled.isSelected
-        template.emptyText.text = if (hash.isSelected) HASH_FORMAT else DEFAULT_FORMAT
-        hash.isEnabled = enabled.isSelected && template.text.isBlank()
+        val text = template.text.trim()
+        if (text.isNotEmpty()) hash.isSelected = "{hash}" in text
+        hash.isEnabled = enabled.isSelected && (text.isEmpty() || text == DEFAULT_FORMAT || text == HASH_FORMAT)
         delay.isEnabled = enabled.isSelected
     }
 
     private fun rgb(part: Part) = colors.getValue(part).selectedColor?.rgb?.and(0xFFFFFF) ?: part.rgb
     private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim(),
         hover.isSelected, hoverDelay.value as Int, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR),
-        uncommitted.isSelected, changes.isSelected, gitlab.text.trim().lowercase())
+        uncommitted.isSelected, changes.isSelected, gitlab.text.trim().lowercase()).normalizedTemplate()
     private fun schedule() = FetchOptions(automatic.isSelected, interval.value as Int)
-    override fun isModified() = selection() != options() || schedule() != fetch.state
+    override fun isModified() = selection() != options().normalizedTemplate() || schedule() != fetch.state
     override fun reset() {
         val value = options()
         colors.forEach { (part, panel) -> panel.selectedColor = value.color(part) }
@@ -219,8 +221,8 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         enabled.isSelected = value.inline
         hover.isSelected = value.hover
         hoverDelay.value = value.hoverDelay
-        template.text = value.template
         hash.isSelected = value.hash
+        template.text = templateText(value.template, value.hash)
         delay.value = value.delay
         status.isSelected = value.status
         updateControls()
@@ -234,6 +236,7 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         val value = selection()
         if (value.gitlab.isNotBlank() && !validHost(value.gitlab))
             throw com.intellij.openapi.options.ConfigurationException(msg("invalid.host"))
+        if (template.text.isBlank()) template.text = templateText("", value.hash)
         fetch.configure(schedule())
         service<LiteSettings>().loadState(value)
         ApplicationManager.getApplication().messageBus.syncPublisher(settingsChanged).changed()

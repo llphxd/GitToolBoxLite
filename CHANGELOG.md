@@ -1,5 +1,10 @@
 # GitToolBoxLite
 
+## 1.0.0-rc.2
+
+- 默认模板可直接编辑。点击「默认」会填回完整内容。保留已有自定义模板和行尾提示延迟。
+- Edit the default template in place or restore its full text with Default. Existing custom formats and blame delays are preserved.
+
 ## 1.0.0-rc.1
 
 ### 简体中文

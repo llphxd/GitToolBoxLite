@@ -10,9 +10,9 @@ See who last changed a line, when they changed it, and what the commit said. Fol
 
 This unsigned release candidate is for testing. No release has been published.
 
-Version 1.0.0-rc.1 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundled Git plugin and configure a local Git executable.
+Version 1.0.0-rc.2 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundled Git plugin and configure a local Git executable.
 
-1. Obtain or build `GitToolBoxLite-1.0.0-rc.1.zip`. Keep the ZIP intact.
+1. Obtain or build `GitToolBoxLite-1.0.0-rc.2.zip`. Keep the ZIP intact.
 2. Open **Settings → Plugins → Gear → Install Plugin from Disk**, select the ZIP and follow the IDE prompts.
 3. Open a tracked text file in a trusted Git project. Pause on a line for 200 ms to see the author, local date and subject.
 
@@ -30,7 +30,7 @@ Choose **Line history** or right-click in the editor and select **GitToolBoxLite
 
 Open **Settings → Version Control → GitToolBoxLite**. [View the settings panel](docs/images/settings-en.png).
 
-- Pick a preset or click a variable to insert it at the cursor. The default is `{author}, {date_slash} • {message}`. Use `{date}` for hyphenated dates, `{time_ago}` for relative time and `{hash}` for an eight-character ID.
+- Edit the default text directly, choose Default to restore it, or click a variable to insert it at the cursor. The default is `{author}, {date_slash} • {message}`. Use `{date}` for hyphenated dates, `{time_ago}` for relative time and `{hash}` for an eight-character ID.
 - Set separate colors for the author, time, subject and separators. Lines ending in comments use the editor's comment color.
 - Inline blame, hover details and the branch widget can be disabled separately. Unsaved edits hide inline annotations. Saved local edits show an optional uncommitted label.
 - The widget displays the branch and counts such as `↑2 ↓1` for two commits ahead and one behind. Optional `Δ3` means three changed files, including untracked files. A dash indicates that counts are unavailable. Click for native Git actions, copy branch, refresh and settings.
