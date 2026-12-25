@@ -31,6 +31,14 @@ class TimedCache<K : Any, T : Any>(private val capacity: Int = 64, private val t
 internal fun withinRoot(path: String, root: String): Boolean =
     path == root || path.startsWith(if (root.endsWith('/')) root else "$root/")
 
+// Coalesce rapid caret events before reading the cache. The cache miss delay
+// includes this first wait and any time spent in the EDT queue.
+internal const val CACHE_WAIT_MS = 12
+private const val CACHE_MISS_DELAY_MS = 200
+
+internal fun remainingDelay(elapsedNanos: Long): Int =
+    (CACHE_MISS_DELAY_MS - elapsedNanos.coerceAtLeast(0) / 1_000_000L).coerceAtLeast(0).toInt()
+
 const val AUTO_LIMIT = 2L * 1024 * 1024
 
 // All internal lines are zero-based. Do not request a phantom line after a final LF.

@@ -24,6 +24,7 @@ with zipfile.ZipFile(archive) as dist:
     with zipfile.ZipFile(io.BytesIO(dist.read(jar))) as plugin:
         require(plugin.testzip() is None, "Corrupt plugin jar")
         for path in ["LICENSE", "NOTICE", "META-INF/pluginIcon.svg", "META-INF/vcs.xml",
+                     "META-INF/lite.svg", "META-INF/sync.svg",
                      "messages/LiteBundle.properties", "messages/LiteBundle_zh_CN.properties"]:
             require(plugin.read(path), f"Missing {path}")
         actual = xml.fromstring(plugin.read("META-INF/plugin.xml"))

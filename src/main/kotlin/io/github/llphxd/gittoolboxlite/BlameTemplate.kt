@@ -17,15 +17,27 @@ internal data class Segment(val text: String, val part: Part)
 internal const val DEFAULT_FORMAT = "{author}, {date_slash} • {message}"
 internal const val HASH_FORMAT = "{author}, {date_slash} • {hash} • {message}"
 
+internal fun templateText(template: String, includeHash: Boolean) =
+    template.ifBlank { if (includeHash) HASH_FORMAT else DEFAULT_FORMAT }
+
+// Migrate the former checkbox to an explicit template without changing custom formats.
+internal fun Options.normalizedTemplate(): Options {
+    val format = templateText(template.trim(), hash)
+    return copy(template = if (format == DEFAULT_FORMAT) "" else format, hash = false)
+}
+
 fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
                  now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): String =
     segments(template, uncommitted, includeHash, chinese, now, zone).joinToString("") { it.text }
 
+internal fun Blame.inlineSegments(settings: Options, chinese: Boolean): List<Segment> =
+    segments(settings.template, "Uncommitted changes", settings.hash, chinese)
+
 // Keep token boundaries even when the author and message contain identical text.
 internal fun Blame.segments(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
                             now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): List<Segment> {
-    if (hash.all { it == '0' }) return listOf(Segment(uncommitted, Part.SEPARATOR))
-    val format = template.ifBlank { if (includeHash) HASH_FORMAT else DEFAULT_FORMAT }
+    if (hash.all { it == '0' }) return listOf(Segment(uncommitted, Part.MESSAGE))
+    val format = templateText(template, includeHash)
     return buildList {
         var start = 0
         for (match in variable.findAll(format)) {

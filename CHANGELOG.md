@@ -1,5 +1,41 @@
 # GitToolBoxLite
 
+## 1.0.0-rc.7
+
+- 编辑器右键菜单移至 Git 下方，操作名统一使用英文。GitHub 仓库的打开和复制链接操作使用 IDEA 内置 GitHub 图标。
+- Place the English editor submenu below Git and use the IDE’s GitHub icon for GitHub link actions.
+
+## 1.0.0-rc.6
+
+- 移除插件自动提取任务和间隔设置，新增 IDEA 原生 Git 设置入口。保留手动提取和仓库变更后的状态栏刷新。
+- Replace the plugin’s scheduled fetch with a link to the IDE’s Git settings. Keep manual fetch and event-driven status updates.
+
+## 1.0.0-rc.5
+
+- 移除悬停触发和相关设置。右键菜单提供提交详情、日志、变更文件、议题和链接。状态栏增加同步图标和当前行作者、时间。
+- Replace hover details with an editor menu and an on-demand commit card. Add Git log, affected files, issue and link actions, a sync icon and current line attribution in the status bar.
+- 未保存的编辑也能显示行尾信息，纯注释行使用注释色，未提交行显示 `Uncommitted changes`。
+- Refresh inline blame for unsaved edits. Use the comment color on lines containing only comments and display `Uncommitted changes` on local edits.
+- 合并连续换行事件，优先显示缓存结果。换行未命中时等待 200 毫秒，连续编辑同一行时等待 500 毫秒，不预加载。
+- Coalesce caret changes and show cached blame early. Wait 200 ms on a caret cache miss and 500 ms after typing on the same line, without preloading.
+- 同步状态改为 `2↑ 1↓` 或 `up-to-date`，展开 Git 菜单时保留状态栏 Blame。插件详情页和设置页提供仓库链接。
+- Show sync counts as `2↑ 1↓` or `up-to-date`, keep blame visible while the Git menu is open and link to the repository from settings and plugin details.
+
+## 1.0.0-rc.4
+
+- 合并连续换行事件，优先显示缓存结果。未命中时沿用原有查询延迟，不预加载。
+- Coalesce caret changes and show cached blame early. Cache misses retain the configured delay without preloading.
+
+## 1.0.0-rc.3
+
+- 移除「精简」预设和短哈希开关，保留已有模板。选择「详细」或插入 `{hash}` 可显示短哈希。
+- Removed the Compact preset and hash checkbox. Existing formats are preserved. Use Detailed or insert `{hash}`.
+
+## 1.0.0-rc.2
+
+- 默认模板可直接编辑。点击「默认」会填回完整内容。保留已有自定义模板和行尾提示延迟。
+- Edit the default template in place or restore its full text with Default. Existing custom formats and blame delays are preserved.
+
 ## 1.0.0-rc.1
 
 ### 简体中文

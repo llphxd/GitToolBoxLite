@@ -15,7 +15,7 @@ import com.intellij.ui.SimpleListCellRenderer
 import javax.swing.JList
 import git4idea.GitUtil
 
-class LineHistory : AnAction() {
+class LineHistory : com.intellij.openapi.project.DumbAwareAction() {
     override fun actionPerformed(event: AnActionEvent) {
         event.getData(CommonDataKeys.EDITOR)?.let { showLineHistory(it) }
     }

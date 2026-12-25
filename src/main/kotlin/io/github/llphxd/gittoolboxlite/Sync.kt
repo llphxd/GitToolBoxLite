@@ -1,11 +1,15 @@
 package io.github.llphxd.gittoolboxlite
 
 data class Sync(val branch: String, val counts: Pair<Int, Int>? = null, val reason: String = "upstream", val changed: Int? = null) {
-    fun display(): String {
-        val short = if (branch.length > 28) branch.take(12) + "…" + branch.takeLast(14) else branch
-        val base = if (counts == null) "$short  —" else "$short  ↑${counts.first} ↓${counts.second}"
-        return if (changed == null) base else "$base  Δ$changed"
+    fun compact(): String {
+        val state = when (counts) {
+            null -> "—"
+            0 to 0 -> "up-to-date"
+            else -> "${counts.first}↑ ${counts.second}↓"
+        }
+        return changed?.let { "$it Δ / $state" } ?: state
     }
+
 }
 
 fun parseSync(output: String): Sync? {
@@ -39,6 +43,3 @@ internal fun parseChangedStatus(output: String): Sync? {
     }
     return parseSync(headers.toString())?.copy(changed = count)
 }
-
-internal val fetchArguments = listOf("-c", "credential.interactive=false", "fetch", "--quiet",
-    "--no-auto-maintenance", "--no-recurse-submodules", "--no-prune", "--no-tags", "--no-write-fetch-head", "origin")

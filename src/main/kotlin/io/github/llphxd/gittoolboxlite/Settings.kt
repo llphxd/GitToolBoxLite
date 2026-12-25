@@ -1,6 +1,7 @@
 package io.github.llphxd.gittoolboxlite
 
 import com.intellij.DynamicBundle
+import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.*
 import com.intellij.openapi.options.Configurable
@@ -22,18 +23,19 @@ import javax.swing.event.DocumentListener
 import com.intellij.util.messages.Topic
 import com.intellij.util.ui.FormBuilder
 import javax.swing.JComponent
-import javax.swing.JSpinner
-import javax.swing.SpinnerNumberModel
+import com.intellij.ide.DataManager
+import com.intellij.openapi.options.ex.Settings
+import com.intellij.openapi.options.ShowSettingsUtil
 
 private object Messages : DynamicBundle(Messages::class.java, "messages.LiteBundle")
 fun msg(key: String, vararg args: Any) = Messages.getMessage(key, *args)
 
-data class Options(var inline: Boolean = true, var delay: Int = 200,
+data class Options(var inline: Boolean = true,
                    var hash: Boolean = false, var status: Boolean = true, var template: String = "",
-                   var hover: Boolean = true, var hoverDelay: Int = 400,
+                   var statusBlame: Boolean = true,
                    var authorColor: Int = Part.AUTHOR.rgb, var timeColor: Int = Part.TIME.rgb,
                    var messageColor: Int = Part.MESSAGE.rgb, var separatorColor: Int = Part.SEPARATOR.rgb,
-                   var showUncommitted: Boolean = true, var changes: Boolean = false, var gitlab: String = "") {
+                   var changes: Boolean = false, var gitlab: String = "") {
     internal fun color(part: Part) = Color(when (part) {
         Part.AUTHOR -> authorColor
         Part.TIME -> timeColor
@@ -54,28 +56,17 @@ class LiteSettings : PersistentStateComponent<Options> {
     @Volatile private var value = Options()
     override fun getState() = value
     override fun loadState(state: Options) {
-        value = state.copy(delay = state.delay.coerceIn(50, 2000), hoverDelay = state.hoverDelay.coerceIn(100, 2000))
+        value = state.normalizedTemplate()
     }
 }
 
 internal fun options() = service<LiteSettings>().state
 
-internal fun Blame.displayLabel(): String {
-    val settings = options()
-    return render(settings.template, msg("uncommitted"), settings.hash,
-        DynamicBundle.getLocale().language == "zh")
-}
-
 class LiteConfigurable(private val project: com.intellij.openapi.project.Project) : Configurable {
-    private val fetch = project.service<AutoFetch>()
-    private val automatic = JBCheckBox(msg("automatic"))
-    private val interval = JSpinner(SpinnerNumberModel(15, 5, 240, 5))
     private val gitlab = JBTextField(24).apply { emptyText.text = "gitlab.example.com" }
     private val changes = JBCheckBox(msg("changes.count"))
-    private val uncommitted = JBCheckBox(msg("uncommitted.show"))
     private val enabled = JBCheckBox(msg("enable"))
-    private val hover = JBCheckBox(msg("hover"))
-    private val hoverDelay = JSpinner(SpinnerNumberModel(400, 100, 2000, 50))
+    private val statusBlame = JBCheckBox(msg("status.blame"))
     private val preview = object : JBLabel() {
         var segments = emptyList<Segment>()
 
@@ -107,16 +98,13 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         }
     }
     private val sample = Blame("Alex", msg("example"), "a3f8c921", java.time.Instant.now().epochSecond - 7200)
-    private val template = JBTextField(32).apply { emptyText.text = DEFAULT_FORMAT }
-    private val hash = JBCheckBox(msg("hash"))
+    private val template = JBTextField(32)
     private val presets = listOf(
-        "preset.default" to "",
-        "preset.compact" to "{author} • {message}",
-        "preset.detail" to "{author}, {date_slash} • {hash} • {message}",
+        "preset.default" to DEFAULT_FORMAT,
+        "preset.detail" to HASH_FORMAT,
         "preset.relative" to "{author}, {time_ago} • {message}"
     ).map { (key, format) ->
         ActionLink(msg(key)) {
-            if (format.isEmpty()) hash.isSelected = false
             template.text = format
             template.requestFocusInWindow()
             template.caretPosition = format.length
@@ -134,7 +122,6 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         items.forEach { add(it) }
     }
 
-    private val delay = JSpinner(SpinnerNumberModel(200, 50, 2000, 50))
     private val status = JBCheckBox(msg("show.status"))
 
     override fun getDisplayName() = "GitToolBoxLite"
@@ -144,19 +131,12 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
             override fun removeUpdate(e: DocumentEvent) = updateControls()
             override fun changedUpdate(e: DocumentEvent) = updateControls()
         })
-        automatic.addItemListener { updateControls() }
         status.addItemListener { updateControls() }
-        hash.addItemListener { updateControls() }
-        hover.addItemListener { updateControls() }
         enabled.addItemListener { updateControls() }
         reset()
         return FormBuilder.createFormBuilder()
             .addComponent(TitledSeparator(msg("inline")))
             .addComponent(enabled)
-            .addLabeledComponent(msg("delay"), delay)
-            .addComponent(uncommitted)
-            .addComponent(hover)
-            .addLabeledComponent(msg("hover.delay"), hoverDelay)
             .addComponent(TitledSeparator(msg("appearance")), 12)
             .addComponent(links("presets", presets))
             .addLabeledComponent(msg("template"), template)
@@ -169,20 +149,28 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
                 add(restore)
             })
             .addLabeledComponent(msg("preview"), preview)
-            .addComponent(hash)
             .addComponent(TitledSeparator(msg("status")), 12)
             .addComponent(status)
+            .addComponent(statusBlame)
             .addComponent(changes)
-            .addComponent(JBLabel(msg("hint")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
+            .addComponent(JPanel(FlowLayout(FlowLayout.LEADING, 0, 0)).apply {
+                add(JBLabel(msg("hint")).apply { foreground = com.intellij.util.ui.UIUtil.getContextHelpForeground() })
+                add(javax.swing.Box.createHorizontalStrut(com.intellij.util.ui.JBUI.scale(6)))
+                add(ActionLink(msg("git.auto.fetch")) {
+                    val settings = Settings.KEY.getData(DataManager.getInstance().getDataContext(this))
+                    val git = settings?.find("vcs.Git")
+                    if (git != null) settings.select(git)
+                    else ShowSettingsUtil.getInstance().showSettingsDialog(project, "Git")
+                })
+            })
             .addComponent(TitledSeparator(msg("remote")), 12)
             .addLabeledComponent(msg("gitlab"), gitlab)
-            .addComponent(automatic)
-            .addLabeledComponent(msg("interval"), interval)
+            .addComponent(ActionLink(msg("repository.link")) { BrowserUtil.browse("https://github.com/llphxd/GitToolBoxLite") }, 12)
             .addComponentFillVertically(javax.swing.JPanel(), 0).panel
     }
 
     private fun updateControls() {
-        val parts = sample.segments(template.text.trim(), "", hash.isSelected, DynamicBundle.getLocale().language == "zh")
+        val parts = sample.segments(template.text.trim(), "", false, DynamicBundle.getLocale().language == "zh")
         preview.segments = parts.shortened()
         preview.text = preview.segments.joinToString("") { it.text }
         preview.font = EditorColorsManager.getInstance().globalScheme.getFont(EditorFontType.ITALIC)
@@ -191,50 +179,31 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         presets.forEach { it.isEnabled = enabled.isSelected }
         variables.forEach { it.isEnabled = enabled.isSelected }
         restore.isEnabled = enabled.isSelected
-        uncommitted.isEnabled = enabled.isSelected
         changes.isEnabled = status.isSelected
-        interval.isEnabled = automatic.isSelected
-        hover.isEnabled = enabled.isSelected
-        hoverDelay.isEnabled = enabled.isSelected && hover.isSelected
         template.isEnabled = enabled.isSelected
-        template.emptyText.text = if (hash.isSelected) HASH_FORMAT else DEFAULT_FORMAT
-        hash.isEnabled = enabled.isSelected && template.text.isBlank()
-        delay.isEnabled = enabled.isSelected
     }
 
     private fun rgb(part: Part) = colors.getValue(part).selectedColor?.rgb?.and(0xFFFFFF) ?: part.rgb
-    private fun selection() = Options(enabled.isSelected, delay.value as Int, hash.isSelected, status.isSelected, template.text.trim(),
-        hover.isSelected, hoverDelay.value as Int, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR),
-        uncommitted.isSelected, changes.isSelected, gitlab.text.trim().lowercase())
-    private fun schedule() = FetchOptions(automatic.isSelected, interval.value as Int)
-    override fun isModified() = selection() != options() || schedule() != fetch.state
+    private fun selection() = Options(enabled.isSelected, false, status.isSelected, template.text.trim(),
+        statusBlame.isSelected, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR),
+        changes.isSelected, gitlab.text.trim().lowercase()).normalizedTemplate()
+    override fun isModified() = selection() != options().normalizedTemplate()
     override fun reset() {
         val value = options()
         colors.forEach { (part, panel) -> panel.selectedColor = value.color(part) }
-        automatic.isSelected = fetch.state.enabled
-        interval.value = fetch.state.minutes
         gitlab.text = value.gitlab
         changes.isSelected = value.changes
-        uncommitted.isSelected = value.showUncommitted
         enabled.isSelected = value.inline
-        hover.isSelected = value.hover
-        hoverDelay.value = value.hoverDelay
-        template.text = value.template
-        hash.isSelected = value.hash
-        delay.value = value.delay
+        statusBlame.isSelected = value.statusBlame
+        template.text = templateText(value.template, value.hash)
         status.isSelected = value.status
         updateControls()
     }
     override fun apply() {
-        try {
-            for (spinner in listOf(delay, hoverDelay, interval)) if (spinner.isEnabled) spinner.commitEdit()
-        } catch (_: java.text.ParseException) {
-            throw com.intellij.openapi.options.ConfigurationException(msg("invalid.number"))
-        }
         val value = selection()
         if (value.gitlab.isNotBlank() && !validHost(value.gitlab))
             throw com.intellij.openapi.options.ConfigurationException(msg("invalid.host"))
-        fetch.configure(schedule())
+        if (template.text.isBlank()) template.text = templateText("", value.hash)
         service<LiteSettings>().loadState(value)
         ApplicationManager.getApplication().messageBus.syncPublisher(settingsChanged).changed()
     }
