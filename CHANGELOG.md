@@ -1,5 +1,14 @@
 # GitToolBoxLite
 
+## 1.0.0（待发布 / Unreleased）
+
+- 在编辑器行尾查看提交作者、时间和摘要，自定义模板和配色。编辑未保存的文件时仍可查看未改动行的提交信息。
+- 通过右键菜单查看提交详情、行历史和变更文件，打开或复制仓库链接。
+- 状态栏显示当前行作者、分支同步状态和可选的改动文件数。自动提取由 IDEA 管理。
+- Customize inline blame templates and colors. Unchanged lines keep their attribution while you edit.
+- Inspect commits, line history and affected files from the editor menu. Open or copy repository links.
+- See the current author, ahead and behind counts and optional changed-file counts in the status bar. IDEA manages scheduled fetches.
+
 ## 1.0.0-rc.7
 
 - 编辑器右键菜单移至 Git 下方，操作名统一使用英文。GitHub 仓库的打开和复制链接操作使用 IDEA 内置 GitHub 图标。
