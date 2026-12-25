@@ -47,6 +47,9 @@ class InlineListener : EditorFactoryListener {
     }
 }
 
+// Each edit changes the cache key. Wait for a typing pause before encoding a snapshot.
+private const val EDIT_PAUSE_MS = 500
+
 private class InlineSession(private val editor: Editor, private val project: Project) : Disposable {
     private val app = ApplicationManager.getApplication()
     private val doc = editor.document
@@ -55,13 +58,13 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     private var inlay: Inlay<*>? = null
     private var cancel: (() -> Unit)? = null
     private var closed = false
-    private val hover = CommitHover(editor, project)
+    private var published = false
     private var movedAt = 0L
     private val timer = Timer(CACHE_WAIT_MS) { lookup() }.apply { isRepeats = false }
     private val clock = Timer(60_000, null)
     private val focus = object : FocusAdapter() {
         override fun focusGained(e: FocusEvent) = refresh()
-        override fun focusLost(e: FocusEvent) = reset()
+        override fun focusLost(e: FocusEvent) = reset(clearStatus = false)
     }
 
     init {
@@ -76,7 +79,7 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         }, this)
         doc.addDocumentListener(object : DocumentListener {
             override fun documentChanged(event: DocumentEvent) {
-                reset()
+                refresh(EDIT_PAUSE_MS)
             }
         }, this)
         app.messageBus.connect(this).subscribe(FileDocumentManagerListener.TOPIC, object : FileDocumentManagerListener {
@@ -93,8 +96,11 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         refresh()
     }
 
-    private fun reset() {
-        if (inlay != null) hover.clear()
+    private fun reset(clearStatus: Boolean = true) {
+        if (clearStatus && published && !project.isDisposed) {
+            project.messageBus.syncPublisher(lineChanged).changed(editor, null)
+            published = false
+        }
         timer.stop()
         if (clock.isRunning) {
             clock.stop()
@@ -106,19 +112,21 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         inlay = null
     }
 
-    private fun refresh() {
+    private fun refresh(initialDelayMs: Int = CACHE_WAIT_MS) {
         if (closed || editor.isDisposed || project.isDisposed) return
         reset()
-        if (editor.contentComponent.isFocusOwner && options().inline) {
+        if (editor.contentComponent.isFocusOwner && wantsBlame()) {
             movedAt = System.nanoTime()
-            timer.initialDelay = CACHE_WAIT_MS
+            timer.initialDelay = initialDelayMs
             timer.restart()
         }
     }
 
+    private fun wantsBlame() = options().let { it.inline || it.statusBlame }
+
     private fun current(): LineKey? {
         if (closed || editor.isDisposed || project.isDisposed || !editor.contentComponent.isFocusOwner ||
-            !options().inline || !TrustedProjects.isProjectTrusted(project) || files.isDocumentUnsaved(doc)) return null
+            !wantsBlame() || !TrustedProjects.isProjectTrusted(project)) return null
         val file = files.getFile(doc)?.takeIf { it.isValid && it.isInLocalFileSystem } ?: return null
         return LineKey(file.path, doc.modificationStamp, editor.caretModel.logicalPosition.line)
     }
@@ -128,8 +136,10 @@ private class InlineSession(private val editor: Editor, private val project: Pro
         val file = files.getFile(doc) ?: return
         if (file.fileType.isBinary) return
         val count = doc.lineCount - if (doc.charsSequence.lastOrNull() == '\n') 1 else 0
-        val range = blameWindow(key.line, count, file.length) ?: return
-        val remaining = remainingDelay(options().delay, System.nanoTime() - movedAt)
+        val dirty = files.isDocumentUnsaved(doc)
+        val size = if (dirty) maxOf(file.length, doc.textLength.toLong()) else file.length
+        val range = blameWindow(key.line, count, size) ?: return
+        val remaining = remainingDelay(System.nanoTime() - movedAt)
         if (remaining > 0) {
             val hit = blame.cached(key)
             if (hit != null) display(key, hit)
@@ -140,36 +150,40 @@ private class InlineSession(private val editor: Editor, private val project: Pro
             return
         }
         // Recheck the cache inside request: another editor may have filled it.
-        cancel = blame.request(key, range) { info ->
+        val snapshot = if (dirty) BlameSnapshot(doc.immutableCharSequence, file.charset,
+            file.detectedLineSeparator ?: "\n", file.bom) else null
+        cancel = blame.request(key, range, snapshot) { info ->
             if (current() == key) display(key, info)
         }
     }
 
     private fun display(key: LineKey, info: Blame) {
         val committed = info.hash.any { it != '0' }
-        if (!committed && !options().showUncommitted) return
-        show(key, info)
+        if (options().statusBlame) {
+            project.messageBus.syncPublisher(lineChanged).changed(editor, info)
+            published = true
+        }
+        if (!options().inline) return
+        show(key, info, committed)
         if ("{time_ago}" in options().template && info.authorTime != null && committed) {
             clock.addActionListener {
-                if (current() == key) show(key, info) else reset()
+                if (current() == key) show(key, info, committed) else reset()
             }
             clock.start()
         }
     }
 
-    private fun show(key: LineKey, info: Blame) {
+    private fun show(key: LineKey, info: Blame, committed: Boolean) {
         val settings = options()
-        val segments = info.segments(settings.template, msg("uncommitted"), settings.hash,
+        val segments = info.inlineSegments(settings,
             DynamicBundle.getLocale().language == "zh").shortened()
         val offset = doc.getLineEndOffset(key.line)
         if ((inlay?.renderer as? Label)?.segments == segments && inlay?.isValid == true) return
         if (inlay != null) {
-            hover.clear()
             inlay?.dispose()
         }
         inlay = editor.inlayModel.addAfterLineEndElement(offset, false,
-            Label(segments, settings, commentKey(editor, key.line, offset)))
-        if (options().hover && info.hash.any { it != '0' }) inlay?.let { hover.attach(it, info) }
+            Label(segments, settings, if (committed) commentKey(editor, key.line, offset) else null))
     }
 
     override fun dispose() {
@@ -179,25 +193,34 @@ private class InlineSession(private val editor: Editor, private val project: Pro
     }
 }
 
-// Inspect the last non-space token, including comments following executable code.
+// Only whitespace and comment tokens may occur on a muted line.
 internal fun commentKey(editor: Editor, line: Int, end: Int): TextAttributesKey? {
     val doc = editor.document
-    val start = doc.getLineStartOffset(line)
     val chars = doc.charsSequence
-    var offset = end - 1
-    while (offset >= start && chars[offset].isWhitespace()) offset--
-    if (offset < start) return null
+    var offset = doc.getLineStartOffset(line)
+    while (offset < end && chars[offset].isWhitespace()) offset++
+    if (offset == end) return null
     val token = editor.highlighter.createIterator(offset)
-    if (token.atEnd()) return null
-    return token.textAttributesKeys.firstOrNull { key ->
-        generateSequence(key) { it.fallbackAttributeKey }.take(12).any {
-            it == DefaultLanguageHighlighterColors.LINE_COMMENT ||
-                it == DefaultLanguageHighlighterColors.BLOCK_COMMENT ||
-                it == DefaultLanguageHighlighterColors.DOC_COMMENT ||
-                it.externalName.contains("COMMENT", ignoreCase = true)
-        }
+    var comment: TextAttributesKey? = null
+    while (offset < end) {
+        if (token.atEnd() || token.start > offset || token.end <= offset) return null
+        val key = token.textAttributesKeys.firstOrNull { it.isComment() } ?: return null
+        if (comment == null) comment = key
+        offset = token.end
+        if (offset >= end) break
+        while (offset < end && chars[offset].isWhitespace()) offset++
+        while (!token.atEnd() && token.end <= offset) token.advance()
     }
+    return comment
 }
+
+private fun TextAttributesKey.isComment(): Boolean =
+    generateSequence(this) { it.fallbackAttributeKey }.take(12).any {
+        it == DefaultLanguageHighlighterColors.LINE_COMMENT ||
+            it == DefaultLanguageHighlighterColors.BLOCK_COMMENT ||
+            it == DefaultLanguageHighlighterColors.DOC_COMMENT ||
+            it.externalName.contains("COMMENT", ignoreCase = true)
+    }
 
 private class Label(val segments: List<Segment>, settings: Options, private val comment: TextAttributesKey?) : EditorCustomElementRenderer {
     private val colors = segments.map { settings.color(it.part) }
