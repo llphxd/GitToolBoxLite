@@ -30,10 +30,13 @@ fun Blame.render(template: String, uncommitted: String, includeHash: Boolean, ch
                  now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): String =
     segments(template, uncommitted, includeHash, chinese, now, zone).joinToString("") { it.text }
 
+internal fun Blame.inlineSegments(settings: Options, chinese: Boolean): List<Segment> =
+    segments(settings.template, "Uncommitted changes", settings.hash, chinese)
+
 // Keep token boundaries even when the author and message contain identical text.
 internal fun Blame.segments(template: String, uncommitted: String, includeHash: Boolean, chinese: Boolean,
                             now: Long = Instant.now().epochSecond, zone: ZoneId = ZoneId.systemDefault()): List<Segment> {
-    if (hash.all { it == '0' }) return listOf(Segment(uncommitted, Part.SEPARATOR))
+    if (hash.all { it == '0' }) return listOf(Segment(uncommitted, Part.MESSAGE))
     val format = templateText(template, includeHash)
     return buildList {
         var start = 0
