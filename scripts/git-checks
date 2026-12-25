@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+classpath=$1
+checks() {
+  "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$classpath" io.github.llphxd.gittoolboxlite.ChecksKt "$@"
+}
+fixture=$(mktemp -d "$TMPDIR/blame.XXXXXXXX")
+trap 'rm -rf -- "$fixture"' EXIT
+(
+  cd "$fixture"
+  git init -q -b main
+  printf 'first\nsecond\nthird\n' > 'sample file'
+  git add 'sample file'
+  git -c user.name=Tester -c user.email=tester@example.invalid -c commit.gpgSign=false -c core.hooksPath=/dev/null commit -qm 'initial test'
+  query() { git --no-pager blame --line-porcelain -L 2,2 -- 'sample file'; }
+  query > before.txt
+  printf 'first\nchanged\nthird\n' > 'sample file'
+  query > after.txt
+  git blame --porcelain -L 1,3 -- 'sample file' > block.txt
+  checks block.txt
+  checks before.txt after.txt
+  status_headers() {
+    git --no-optional-locks status --porcelain=v2 --branch --ahead-behind --untracked-files=no -- ':(top,literal).git/HEAD'
+  }
+  export GIT_AUTHOR_NAME=Tester GIT_COMMITTER_NAME=Tester GIT_AUTHOR_EMAIL=test@example.invalid GIT_COMMITTER_EMAIL=test@example.invalid
+  git config core.hooksPath /dev/null
+  git config commit.gpgSign false
+  status_headers > untracked-branch.txt
+  git branch upstream
+  git branch --set-upstream-to=upstream --quiet
+  status_headers > synced.txt
+  git switch -q upstream
+  git commit --allow-empty -qm upstream1
+  git commit --allow-empty -qm upstream2
+  git switch -q main
+  git commit --allow-empty -qm local
+  status_headers > diverged.txt
+  git switch --detach -q
+  status_headers > detached.txt
+  checks untracked-branch.txt synced.txt diverged.txt detached.txt
+  git switch -q main
+  mkdir sub
+  printf 'first\nsecond\n' > 'sub/示例 file'
+  git add 'sub/示例 file'
+  git commit -qm '初始版本'
+  printf 'first\nupdated\n' > 'sub/示例 file'
+  git commit -qm '修改一行' -- 'sub/示例 file'
+  printf 'inserted\nfirst\nupdated\n' > 'sub/示例 file'
+  git restore --staged --worktree -- 'sample file'
+  printf '*.txt\n' >> .git/info/exclude
+  checks --history
+)

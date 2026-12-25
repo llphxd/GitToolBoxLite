@@ -1,5 +1,8 @@
 package io.github.llphxd.gittoolboxlite
 
+// Editor line numbers refer to the original text, even with a custom diff driver.
+internal const val NO_TEXTCONV = "--no-textconv"
+
 data class Blame(val author: String, val summary: String, val hash: String, val authorTime: Long? = null) {
     fun label(uncommitted: String, includeHash: Boolean = true) = if (hash.all { it == '0' }) uncommitted
                   else if (!includeHash) "$author · $summary"

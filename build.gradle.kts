@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.llphxd"
-version = "1.0.0-rc.7"
+version = "1.0.0-rc.8"
 
 repositories {
     mavenCentral()
@@ -37,7 +37,18 @@ java {
     targetCompatibility = JavaVersion.VERSION_21
 }
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    // Avoid bridges to listener methods introduced after the minimum IDE build.
+    compilerOptions.jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
     compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
 }
 tasks.jar { from("LICENSE", "NOTICE") }
 
+val gitChecks by tasks.registering(Exec::class) {
+    dependsOn(tasks.testClasses)
+    onlyIf { File.separatorChar == '/' }
+    environment("JAVA_HOME", System.getProperty("java.home"))
+    environment("TMPDIR", temporaryDir.absolutePath)
+    val classpath = sourceSets.test.get().run { output + compileClasspath }
+    doFirst { commandLine("bash", "scripts/git-checks", classpath.asPath) }
+}
+tasks.check { dependsOn(gitChecks) }

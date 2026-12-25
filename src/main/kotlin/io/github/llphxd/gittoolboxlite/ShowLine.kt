@@ -26,7 +26,7 @@ internal fun queryBlock(project: Project, dir: String, name: String, oneBased: I
     indicator.checkCanceled()
     val input = if (snapshot != null) snapshot.bytes() ?: return null else null
     indicator.checkCanceled()
-    val command = GeneralCommandLine(gitPath(project), "--no-pager", "blame", "--porcelain")
+    val command = GeneralCommandLine(gitPath(project), "--no-pager", "blame", NO_TEXTCONV, "--porcelain")
     if (input != null) command.addParameters("--contents", "-")
     command.withParameters("-L", "${oneBased.first},${oneBased.last}", "--", name)
         .withWorkDirectory(dir).withCharset(Charsets.UTF_8).withEnvironment("LC_ALL", "C")

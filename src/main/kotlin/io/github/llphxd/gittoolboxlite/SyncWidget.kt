@@ -76,7 +76,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
 
     override fun install(statusBar: StatusBar) {
         bar = statusBar
-        selected = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()
+        selected = project.getService(FileEditorManager::class.java).selectedFiles.firstOrNull()
         val bus = project.messageBus.connect(this)
         bus.subscribe(FileEditorManagerListener.FILE_EDITOR_MANAGER, object : FileEditorManagerListener {
             override fun selectionChanged(event: FileEditorManagerEvent) {
