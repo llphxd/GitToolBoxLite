@@ -2,7 +2,7 @@
     <id>io.github.llphxd.gittoolboxlite</id>
     <name>GitToolBoxLite</name>
     <vendor>llphxd</vendor>
-    <version>1.0.0-rc.7</version>
+    <version>1.0.0-rc.8</version>
     <idea-version since-build="261" until-build="263.*"/>
     <resource-bundle>messages.LiteBundle</resource-bundle>
     <description><![CDATA[
@@ -18,8 +18,8 @@
         <p><a href="https://github.com/llphxd/GitToolBoxLite">View on GitHub · 在 GitHub 上查看项目</a></p>
     ]]></description>
     <change-notes><![CDATA[
-        Find GitToolBoxLite next to Git in the editor menu. Link actions show the GitHub icon for GitHub repositories.<br/>
-        编辑器右键菜单移至 Git 下方，子菜单统一使用英文。GitHub 仓库的链接操作显示 GitHub 图标。
+        Preserve editor line numbers with Git text conversion enabled. Clean up editor sessions on unload and create settings controls on demand.<br/>
+        修复 Git 文本转换导致的行归属错位，卸载时清理编辑器会话，按需创建设置控件。
     ]]></change-notes>
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.vcs</depends>
@@ -33,6 +33,10 @@
         <statusBarWidgetFactory id="GitToolBoxLite.Blame" implementation="io.github.llphxd.gittoolboxlite.BlameFactory" order="after GitToolBoxLite.Sync"/>
         <editorFactoryListener implementation="io.github.llphxd.gittoolboxlite.InlineListener"/>
     </extensions>
+    <applicationListeners>
+        <listener class="io.github.llphxd.gittoolboxlite.InlineListener"
+                  topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+    </applicationListeners>
     <actions>
         <group id="GitToolBoxLite.Menu" text="GitToolBoxLite" popup="true" icon="/META-INF/lite.svg">
             <add-to-group group-id="VersionControlsGroup" anchor="after" relative-to-action="VcsFileGroupPopup"/>

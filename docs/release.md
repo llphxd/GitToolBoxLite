@@ -1,6 +1,16 @@
-# GitToolBoxLite 1.0.0-rc.7 发布检查
+# GitToolBoxLite 1.0.0-rc.8 发布检查
 
 当前为测试候选版，未签名、未发布。
+
+## RC.8 验证
+
+- JetBrains Plugin Verifier 1.411 离线检查同一份 macOS 本机构建 ZIP，IU-261.22158.277、IU-262.8665.258 和 IU-263.8311.190 均为 Compatible。每个版本仅报告一次实验性 API 使用（注释配色的 HighlighterIterator.getTextAttributesKeys）。261、262 为静态检查，未在这两个版本运行 GUI。
+- 状态栏通过项目服务获取 FileEditorManager。Kotlin 使用 JVM 默认方法，避免对旧版没有的监听方法生成桥接调用。议题导航使用公开的匹配接口，JUnit 验证忽略普通链接和非 HTTPS 规则，按提交文本顺序选择议题。
+- 本地 147 项检查通过。Gradle `check` 在 macOS 和 Linux 上通过 `gitChecks` 与 `scripts/local` 共用临时仓库，覆盖原有 22 项 Git 检查及 3 项 textconv 回归。Windows 跳过 Bash 任务。
+- 使用删除首行的 Git textconv 转换器，验证磁盘内容、未保存编辑及行历史起点均按原始行号归属。
+- 在 IDEA 2026.3.1 隔离实例中加载分发包，打开临时项目并保留两个编辑器，连续禁用和重新启用两轮。每次禁用均清空两个旧会话，启用后自动恢复。测试程序指定焦点并换行，当前行恰有一个提示。此检查未测量类加载器的最终回收时间。
+- 两次创建、编辑、重置和释放设置表单，验证默认模板、修改状态和控件释放。状态栏试验见[查询对照](blame-benchmark.md)。
+- 公开分发前确认名称与图标的使用条件，保留署名和许可说明。此次测试未改插件标识、名称或图标。
 
 ## RC.7 本地验证
 
@@ -51,7 +61,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 ./scripts/local
 ./scripts/dev check buildPlugin verifyPluginStructure
 ./scripts/check-package
-(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.7.zip.sha256)
+(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.8.zip.sha256)
 ```
 
 正式分发使用 build/distributions 中的 ZIP。build/local 仅供离线开发测试。校验文件需和目标安装包配套生成，不要沿用旧构建的摘要。
@@ -60,7 +70,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 ```sh
 "$IDE_CONTENTS/jbr/Contents/Home/bin/java" -jar "$VERIFIER_JAR" check-plugin \
-  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.7.zip" "$IDE_CONTENTS" \
+  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.8.zip" "$IDE_CONTENTS" \
   -offline -verification-reports-dir "$PWD/build/verifier-final"
 ```
 

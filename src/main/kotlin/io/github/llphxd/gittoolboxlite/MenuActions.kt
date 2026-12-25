@@ -15,6 +15,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.vcs.IssueNavigationConfiguration
+import com.intellij.openapi.vcs.IssueNavigationLink
 import com.intellij.vcs.log.impl.HashImpl
 import com.intellij.vcs.log.impl.VcsProjectLog
 import git4idea.GitUtil
@@ -121,8 +122,7 @@ internal fun runLineAction(editor: Editor, action: String) {
                         if (target == "ShowLine") {
                             details = CommitDetails(body, origin()?.commit(hash), text?.substringBefore('\u0000').orEmpty())
                         } else {
-                            url = IssueNavigationConfiguration.getInstance(owner).findIssueLinks(body)
-                                .firstOrNull { it.isIssueMatch && it.targetUrl.startsWith("https://") }?.targetUrl
+                            url = configuredIssue(body, IssueNavigationConfiguration.getInstance(owner).links)
                                 ?: origin()?.issue(body)
                         }
                     }
@@ -167,4 +167,12 @@ internal fun showGitLog(owner: com.intellij.openapi.project.Project, file: com.i
     val root = GitRepositoryManager.getInstance(owner).getRepositoryForFileQuick(file)?.root
     if (root == null) VcsProjectLog.getInstance(owner).showRevisionInMainLog(HashImpl.build(hash))
     else VcsProjectLog.getInstance(owner).showRevisionInMainLog(root, HashImpl.build(hash))
+}
+
+// Only configured issue rules may supply a URL, not arbitrary links in commit text.
+internal fun configuredIssue(body: String, rules: List<IssueNavigationLink>): String? {
+    val matches = mutableListOf<IssueNavigationConfiguration.LinkMatch>()
+    for (rule in rules) IssueNavigationConfiguration.findIssueLinkMatches(body, rule, matches)
+    return matches.asSequence().filter { it.targetUrl.startsWith("https://") }
+        .minByOrNull { it.range.startOffset }?.targetUrl
 }

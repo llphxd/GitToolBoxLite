@@ -1,5 +1,12 @@
 # GitToolBoxLite
 
+## 1.0.0-rc.8
+
+- 行尾提示和行历史按原始文本定位，避免 Git textconv 改变行号。卸载时清理编辑器会话，打开设置页时再创建控件。
+- Keep blame and line history aligned with editor lines when a Git textconv driver is configured. Release editor sessions on unload and create settings controls on demand.
+- 重新启用插件后恢复已打开文件的行尾提示。修复从 2026.3 构建的安装包在 2026.1 和 2026.2 上的兼容问题。议题导航改用公开接口。
+- Restore inline blame in open editors after re-enabling the plugin. Keep builds made with IDEA 2026.3 compatible with 2026.1 and 2026.2. Use the public issue navigation API.
+
 ## 1.0.0-rc.7
 
 - 编辑器右键菜单移至 Git 下方，操作名统一使用英文。GitHub 仓库的打开和复制链接操作使用 IDEA 内置 GitHub 图标。

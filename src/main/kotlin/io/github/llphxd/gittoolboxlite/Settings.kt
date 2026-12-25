@@ -63,6 +63,19 @@ class LiteSettings : PersistentStateComponent<Options> {
 internal fun options() = service<LiteSettings>().state
 
 class LiteConfigurable(private val project: com.intellij.openapi.project.Project) : Configurable {
+    private var form: SettingsForm? = null
+
+    override fun getDisplayName() = "GitToolBoxLite"
+    override fun createComponent(): JComponent =
+        SettingsForm(project).also { form = it }.createComponent()
+
+    override fun isModified() = form?.isModified() == true
+    override fun reset() { form?.reset() }
+    override fun apply() { form?.apply() }
+    override fun disposeUIResources() { form = null }
+}
+
+private class SettingsForm(private val project: com.intellij.openapi.project.Project) {
     private val gitlab = JBTextField(24).apply { emptyText.text = "gitlab.example.com" }
     private val changes = JBCheckBox(msg("changes.count"))
     private val enabled = JBCheckBox(msg("enable"))
@@ -124,8 +137,7 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
 
     private val status = JBCheckBox(msg("show.status"))
 
-    override fun getDisplayName() = "GitToolBoxLite"
-    override fun createComponent(): JComponent {
+    fun createComponent(): JComponent {
         template.document.addDocumentListener(object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent) = updateControls()
             override fun removeUpdate(e: DocumentEvent) = updateControls()
@@ -133,7 +145,6 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         })
         status.addItemListener { updateControls() }
         enabled.addItemListener { updateControls() }
-        reset()
         return FormBuilder.createFormBuilder()
             .addComponent(TitledSeparator(msg("inline")))
             .addComponent(enabled)
@@ -187,8 +198,8 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
     private fun selection() = Options(enabled.isSelected, false, status.isSelected, template.text.trim(),
         statusBlame.isSelected, rgb(Part.AUTHOR), rgb(Part.TIME), rgb(Part.MESSAGE), rgb(Part.SEPARATOR),
         changes.isSelected, gitlab.text.trim().lowercase()).normalizedTemplate()
-    override fun isModified() = selection() != options().normalizedTemplate()
-    override fun reset() {
+    fun isModified() = selection() != options().normalizedTemplate()
+    fun reset() {
         val value = options()
         colors.forEach { (part, panel) -> panel.selectedColor = value.color(part) }
         gitlab.text = value.gitlab
@@ -199,7 +210,7 @@ class LiteConfigurable(private val project: com.intellij.openapi.project.Project
         status.isSelected = value.status
         updateControls()
     }
-    override fun apply() {
+    fun apply() {
         val value = selection()
         if (value.gitlab.isNotBlank() && !validHost(value.gitlab))
             throw com.intellij.openapi.options.ConfigurationException(msg("invalid.host"))

@@ -60,7 +60,7 @@ internal fun showLineHistory(editor: Editor) {
                     result.stdout.takeIf { !result.isTimeout && result.exitCode == 0 }
                 } catch (_: ExecutionException) { null }
             }
-            val blame = git(dir, "blame", "--porcelain", "-L", "$line,$line", "--", name) ?: return
+            val blame = git(dir, "blame", NO_TEXTCONV, "--porcelain", "-L", "$line,$line", "--", name) ?: return
             val start = historyStart(blame) ?: run { failure = "history.empty"; return }
             val root = git(dir, "rev-parse", "--show-toplevel")?.trimEnd('\r', '\n') ?: return
             rows = parseHistory(git(root, *start.logArgs().toTypedArray()) ?: return)
