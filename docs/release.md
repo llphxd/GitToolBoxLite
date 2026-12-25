@@ -1,6 +1,12 @@
-# GitToolBoxLite 1.0.0-rc.7 发布检查
+# GitToolBoxLite 1.0.0 发布检查
 
-当前为测试候选版，未签名、未发布。
+1.0.0 尚未签名或发布。RC.7 已在日常开发中试用多日，未收到问题反馈。下方清单保留为专项回归记录，未逐项确认的场景仍待验证。
+
+## 1.0.0 本地验证
+
+- 144 项本机检查、Gradle 测试、构建、插件结构检查及 ZIP 校验通过。
+- 对比本机 RC.7 和 1.0.0 分发包内的 JAR，63 个类文件逐字节相同。仅插件描述文件和 JAR 清单有变化，插件 ID 和兼容范围保持不变。
+- 本机校验值对应未签名包。签名后需重新生成最终 ZIP 的 SHA-256。
 
 ## RC.7 本地验证
 
@@ -12,7 +18,7 @@
 
 ### 真实项目试用清单
 
-用 RC.7 日常开发 3～7 天，记录 IDEA 版本、项目规模、复现步骤和预期结果。
+复测时记录 IDEA 版本、项目规模、复现步骤和预期结果。
 
 - [ ] 连续输入、插入或删除多行、撤销、保存后，核对当前行作者及未提交提示。
 - [ ] 核对纯注释和行尾注释的颜色。快速换行后确认没有串行或残留提示。
@@ -51,7 +57,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 ./scripts/local
 ./scripts/dev check buildPlugin verifyPluginStructure
 ./scripts/check-package
-(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.7.zip.sha256)
+(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0.zip.sha256)
 ```
 
 正式分发使用 build/distributions 中的 ZIP。build/local 仅供离线开发测试。校验文件需和目标安装包配套生成，不要沿用旧构建的摘要。
@@ -60,7 +66,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 ```sh
 "$IDE_CONTENTS/jbr/Contents/Home/bin/java" -jar "$VERIFIER_JAR" check-plugin \
-  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.7.zip" "$IDE_CONTENTS" \
+  "$PWD/build/distributions/GitToolBoxLite-1.0.0.zip" "$IDE_CONTENTS" \
   -offline -verification-reports-dir "$PWD/build/verifier-final"
 ```
 
