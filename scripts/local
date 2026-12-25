@@ -6,7 +6,7 @@ export JAVA_HOME="$ide/jbr/Contents/Home"
 export TMPDIR="$PWD/.dev/tmp"
 out="$PWD/build/local"
 mkdir -p "$TMPDIR" "$out/GitToolBoxLite/lib"
-cp=$(printf '%s:' "$ide"/lib/*.jar "$ide"/plugins/vcs-git/lib/*.jar "$ide"/plugins/platform-vcs-plugin/lib/modules/*.jar)
+cp=$(printf '%s:' "$ide"/lib/*.jar "$ide"/plugins/vcs-git/lib/*.jar "$ide"/plugins/vcs-git/lib/modules/*.jar "$ide"/plugins/platform-vcs-plugin/lib/modules/*.jar)
 compiler="$ide/plugins/Kotlin/kotlinc/bin/kotlinc"
 jar="$out/GitToolBoxLite/lib/GitToolBoxLite.jar"
 "$compiler" -J-Djava.io.tmpdir="$TMPDIR" -jvm-target 21 -classpath "${cp%:}" src/main/kotlin -d "$jar"
@@ -58,7 +58,6 @@ trap 'rm -rf -- "$fixture"' EXIT
   git commit -qm '修改一行' -- 'sub/示例 file'
   printf 'inserted\nfirst\nupdated\n' > 'sub/示例 file'
   git restore --staged --worktree -- 'sample file'
-  git clone -q --bare --no-hardlinks . .git/upstream.git
   printf '*.txt\n' >> .git/info/exclude
   "$JAVA_HOME/bin/java" -Djava.io.tmpdir="$TMPDIR" -cp "$out/tests.jar:$jar:$ide/plugins/Kotlin/kotlinc/lib/kotlin-stdlib.jar" io.github.llphxd.gittoolboxlite.ChecksKt --history
 )

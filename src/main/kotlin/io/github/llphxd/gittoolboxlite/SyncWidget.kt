@@ -13,13 +13,12 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.*
 import com.intellij.openapi.vcs.changes.ChangeListListener
 import com.intellij.openapi.actionSystem.*
-import com.intellij.ide.DataManager
+import com.intellij.openapi.ui.popup.JBPopupFactory
+import com.intellij.openapi.util.IconLoader
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAwareAction
-import com.intellij.util.Consumer
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryChangeListener
-import java.awt.event.MouseEvent
 import javax.swing.Timer
 
 private const val ID = "GitToolBoxLite.Sync"
@@ -30,7 +29,7 @@ class SyncFactory : StatusBarWidgetFactory {
     override fun createWidget(project: Project) = SyncWidget(project)
 }
 
-class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidget.TextPresentation {
+class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidget.MultipleTextValuesPresentation {
     private val app = ApplicationManager.getApplication()
     private var bar: StatusBar? = null
     private var selected: com.intellij.openapi.vfs.VirtualFile? = null
@@ -42,37 +41,37 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
 
     override fun ID() = ID
     override fun getPresentation() = this
-    override fun getText() = value
+    override fun getSelectedValue() = value
+    override fun getIcon() = if (state != null) IconLoader.getIcon("/META-INF/sync.svg", SyncWidget::class.java) else null
     override fun getTooltipText() = tip
-    override fun getAlignment() = 0.5f
-    override fun getClickConsumer() = Consumer<MouseEvent> { event ->
-        val current = state ?: return@Consumer
-        if (project.isDisposed || !TrustedProjects.isProjectTrusted(project)) return@Consumer
+    override fun getPopup(): com.intellij.openapi.ui.popup.ListPopup? {
+        val current = state ?: return null
+        if (project.isDisposed || !TrustedProjects.isProjectTrusted(project)) return null
         val manager = ActionManager.getInstance()
         val group = DefaultActionGroup()
-        for (id in listOf("Vcs.Push", "Git.Pull", "Git.Fetch")) {
+        group.add(DumbAwareAction.create(msg("refresh")) { refresh() })
+        manager.getAction("Vcs.UpdateProject")?.let { group.add(it) }
+        group.addSeparator(msg("repositories"))
+        for (id in listOf("Git.Fetch", "Git.Pull", "Vcs.Push")) {
             manager.getAction(id)?.let { group.add(it) }
         }
         group.addSeparator()
         if (current.reason != "detached") {
             group.add(DumbAwareAction.create(msg("copy.branch")) { if (state === current) copyText(current.branch) })
         }
-        group.add(DumbAwareAction.create(msg("refresh")) { refresh() })
         group.add(DumbAwareAction.create(msg("settings")) {
             ShowSettingsUtil.getInstance().showSettingsDialog(project, LiteConfigurable::class.java)
         })
-        val menu = manager.createActionPopupMenu("GitToolBoxLite.BranchMenu", group)
         val file = selected
-        val parent = DataManager.getInstance().getDataContext(event.component)
-        val data = CustomizedDataContext.withSnapshot(parent) { sink ->
+        val data = CustomizedDataContext.withSnapshot(DataContext.EMPTY_CONTEXT) { sink ->
             sink.set(CommonDataKeys.PROJECT, project)
             if (file != null && file.isValid) {
                 sink.set(CommonDataKeys.VIRTUAL_FILE, file)
                 sink.set(CommonDataKeys.VIRTUAL_FILE_ARRAY, arrayOf(file))
             }
         }
-        menu.setDataContext { data }
-        menu.component.show(event.component, event.x, event.y)
+        return JBPopupFactory.getInstance().createActionGroupPopup("Git Stat", group, data,
+            JBPopupFactory.ActionSelectionAid.SPEEDSEARCH, true)
     }
 
     override fun install(statusBar: StatusBar) {
@@ -130,7 +129,7 @@ class SyncWidget(private val project: Project) : StatusBarWidget, StatusBarWidge
 
     private fun publish(sync: Sync?) {
         state = sync
-        value = sync?.display().orEmpty()
+        value = sync?.compact().orEmpty()
         tip = sync?.let { it.branch + " · " + (if (it.counts != null)
             msg("ahead", it.counts.first, it.counts.second) else msg(it.reason)) +
             (it.changed?.let { n -> " · " + msg("changed.files", n) } ?: "") + " · " + msg("menu") }.orEmpty()

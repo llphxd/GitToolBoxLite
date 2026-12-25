@@ -48,7 +48,10 @@ class BlameService(private val project: Project) : Disposable {
         }
     }
 
-    fun request(key: LineKey, range: IntRange, show: (Blame) -> Unit): (() -> Unit)? {
+    // EDT only. A miss here must never enqueue a Git process.
+    internal fun cached(key: LineKey): Blame? = cache[key]
+
+    internal fun request(key: LineKey, range: IntRange, snapshot: BlameSnapshot?, show: (Blame) -> Unit): (() -> Unit)? {
         if (project.isDisposed || pool.isShutdown) return null
         cache[key]?.let { show(it); return null }
         val file = key.copy(line = -1)
@@ -62,7 +65,7 @@ class BlameService(private val project: Project) : Disposable {
                 var result: Map<Int, Blame>? = null
                 try {
                     result = queryBlock(project, path.parent, path.name,
-                        (range.first + 1)..(range.last + 1), request.indicator)
+                        (range.first + 1)..(range.last + 1), request.indicator, snapshot)
                 } finally {
                     app.invokeLater { complete(block, request, result) }
                 }

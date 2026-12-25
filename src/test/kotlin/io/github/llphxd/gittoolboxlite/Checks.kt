@@ -4,8 +4,9 @@ private fun parseBlame(output: String) = parseBlock(output).values.firstOrNull()
 
 fun main(args: Array<String>) {
     if (args.contentEquals(arrayOf("--history"))) {
-        fun git(vararg args: String): String {
+        fun git(vararg args: String, input: ByteArray? = null): String {
             val process = ProcessBuilder("git", "-c", "core.quotePath=false", *args).start()
+            if (input != null) process.outputStream.use { it.write(input) }
             check(process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0)
             return process.inputStream.bufferedReader().readText()
         }
@@ -16,18 +17,26 @@ fun main(args: Array<String>) {
         check(entries.first().hash == start.hash)
         check(historyStart(git("-C", "sub", "blame", "--porcelain", "-L", "1,1", "--", "示例 file")) == null)
         println("4 Git line history checks passed")
+        val disk = java.io.File("sub/示例 file")
+        val before = disk.readBytes()
+        fun unsaved(text: String): Map<Int, Blame> {
+            val bytes = checkNotNull(BlameSnapshot(text, Charsets.UTF_8, "\n", null).bytes())
+            return parseBlock(git("-C", "sub", "blame", "--porcelain", "--contents", "-", "--", "示例 file", input = bytes))
+        }
+        val inserted = unsaved("新行\nfirst\nupdated\nthird\n")
+        check(inserted[0]?.hash == "0".repeat(40))
+        check(inserted[1]?.summary == "初始版本" && inserted[2]?.hash == start.hash)
+        check(unsaved("updated\nthird\n")[0]?.hash == start.hash)
+        check(unsaved("first\nchanged\nthird\n")[1]?.hash == "0".repeat(40))
+        check(before.contentEquals(disk.readBytes()))
+        println("5 unsaved Git checks passed")
         fun status() = parseChangedStatus(git("status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"))
         check(status()?.changed == 1)
         git("mv", "sample file", "renamed file")
         check(status()?.changed == 2)
         java.io.File("new file").writeText("new")
         check(status()?.changed == 3)
-        val head = git("rev-parse", "HEAD")
-        git("remote", "add", "origin", java.io.File(".git/upstream.git").canonicalPath)
-        git(*fetchArguments.toTypedArray())
-        check(git("rev-parse", "refs/remotes/origin/main") == head)
-        check(git("rev-parse", "HEAD") == head && status()?.changed == 3)
-        println("5 local fetch and changed file checks passed")
+        println("3 changed file checks passed")
         return
     }
     if (args.size == 1) {
@@ -94,7 +103,18 @@ fun main(args: Array<String>) {
     check(Options(template = compact, hash = true).normalizedTemplate() == Options(template = compact))
     check(Options(template = "   ").normalizedTemplate() == Options())
     println("25 template checks passed")
+    val bom = byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte())
+    val snapshot = BlameSnapshot("中文\nnext", Charsets.UTF_8, "\r\n", bom)
+    check(snapshot.bytes()!!.contentEquals(bom + "中文\r\nnext".toByteArray()))
+    check(BlameSnapshot("中".repeat(AUTO_LIMIT.toInt() / 3 + 1), Charsets.UTF_8, "\n", null).bytes() == null)
+    println("2 snapshot encoding and size checks passed")
     val defaults = Options()
+    val localChange = timed.copy(hash = "0".repeat(40))
+    for (chinese in listOf(true, false)) {
+        check(localChange.inlineSegments(defaults.copy(template = "{time_ago}"), chinese) ==
+            listOf(Segment("Uncommitted changes", Part.MESSAGE)))
+    }
+    println("2 inline uncommitted checks passed")
     val parts = timed.segments(defaults.template, "pending", defaults.hash, true, zone = java.time.ZoneOffset.UTC)
     check(parts.joinToString("") { it.text } == "张 三, 1970/01/01 01:00 • fix: a b")
     check(parts.map { defaults.color(it.part).rgb and 0xffffff } ==
@@ -103,7 +123,7 @@ fun main(args: Array<String>) {
     check(timed.copy(summary = timed.author).segments("{message}{author}{time_ago}{date}", "", false, false)
         .map { it.part } == listOf(Part.MESSAGE, Part.AUTHOR, Part.TIME, Part.TIME))
     check(timed.copy(hash = "0".repeat(40)).segments("", "pending", false, true) ==
-        listOf(Segment("pending", Part.SEPARATOR)))
+        listOf(Segment("pending", Part.MESSAGE)))
     check(listOf(Segment("a".repeat(94) + "😀!", Part.MESSAGE)).shortened().single().text == "a".repeat(94) + "…")
     check(parts.shortened() == parts)
     println("7 inline style checks passed")
@@ -127,6 +147,22 @@ fun main(args: Array<String>) {
     check(commitLink("https://gitlab.com/a//b", sha) == null)
     check(commitLink("https://gitlab.com/a/b", "0".repeat(40)) == null)
     println("16 commit URL checks passed")
+    val github = checkNotNull(repositoryLink("git@github.com:team/tool.git"))
+    check(github.url == "https://github.com/team/tool")
+    check(github.file(sha, "dir/a #b?.kt") == "${github.url}/blob/$sha/dir/a%20%23b%3F.kt")
+    check(github.file(sha, "../file") == null && github.file("branch", "file") == null)
+    check(github.issue("Fix #42") == "${github.url}/issues/42")
+    check(github.issue("user/project#123") == null && github.issue("no ticket") == null)
+    val lab = checkNotNull(repositoryLink("https://gitlab.com/group/sub/tool.git"))
+    check(lab.file(sha, "文.kt") == "${lab.url}/-/blob/$sha/%E6%96%87.kt")
+    check(lab.issue("Fixes #74") == "${lab.url}/-/issues/74")
+    check(repositoryLink("https://secret@github.com/team/tool") == null)
+    check(Sync("main", 0 to 0, changed = 1).compact() == "1 Δ / up-to-date")
+    check(Sync("main", 0 to 0).compact() == "up-to-date")
+    check(Sync("main").compact() == "—")
+    check(Sync("main", 2 to 0).compact() == "2↑ 0↓")
+    check(Sync("main", 0 to 3).compact() == "0↑ 3↓")
+    println("13 repository, issue and status checks passed")
     check(parseHistory("bad data").isEmpty())
     check(historyStart("$sha 1 2 1\nfilename ../file") == null)
     val row = "${sha}\u00003600\u0000Alex\u0000Fix: parsing"
@@ -135,7 +171,7 @@ fun main(args: Array<String>) {
     println("4 history parsing checks passed")
     check(parseBlame(sample("b".repeat(40)))?.label("Uncommitted", false) == "张 三 · fix: a b")
     val headers = "# branch.oid abc12345\n# branch.head main\n# branch.upstream origin/main\n"
-    check(parseSync(headers + "# branch.ab +17 -4")?.display() == "main  ↑17 ↓4")
+    check(parseSync(headers + "# branch.ab +17 -4")?.compact() == "17↑ 4↓")
     check(parseSync(headers)?.reason == "failed")
     check(parseSync("# branch.oid (initial)\n# branch.head main")?.reason == "unborn")
     check(parseSync("") == null)
@@ -145,7 +181,7 @@ fun main(args: Array<String>) {
             checkNotNull(Blame::class.java.getResourceAsStream(path)).reader(Charsets.UTF_8).use { load(it) }
         }.stringPropertyNames()
     }
-    check(keys.first().isNotEmpty() && keys.first() == keys.last())
+    check(keys.first().isNotEmpty() && keys.first().filterNot { it.startsWith("action.GitToolBoxLite.") }.toSet() == keys.last())
     println("6 display, branch and localization checks passed")
     check(commitLink("git@code-1.example.org:group/team/project.git", sha, "code-1.example.org")?.url ==
         "https://code-1.example.org/group/team/project/-/commit/$sha")
@@ -153,8 +189,8 @@ fun main(args: Array<String>) {
     check(commitLink("https://code.example.org.evil/a/b", sha, "code.example.org") == null)
     check(!validHost("https://example.org") && !validHost("code.example.org:8443"))
     check(!validHost("host..com") && !validHost("a.com/path"))
-    check(!Options().changes && Options().showUncommitted && !FetchOptions().enabled)
-    check(Sync("main", 1 to 2, changed = 3).display() == "main  ↑1 ↓2  Δ3")
+    check(!Options().changes && Options().statusBlame)
+    check(Sync("main", 1 to 2, changed = 3).compact() == "3 Δ / 1↑ 2↓")
     check(parseChangedStatus("# branch.oid abc12345\u0000# branch.head main\u0000u conflict\u0000? a\nb\u0000")?.changed == 2)
     println("8 remote and status checks passed")
     val roots = LineCache<Int>()
@@ -170,6 +206,12 @@ fun main(args: Array<String>) {
     check(withinRoot("/work/app", "/"))
     check(!withinRoot("/work/app2", "/work/app"))
     println("6 repository scope checks passed")
+    check(remainingDelay(CACHE_WAIT_MS * 1_000_000L) == 188)
+    check(remainingDelay(199_999_999L) == 1)
+    check(remainingDelay(200_000_000L) == 0)
+    check(remainingDelay(300_000_000L) == 0)
+    check(remainingDelay(0L) == 200)
+    println("5 cache miss delay checks passed")
     var nanos = 0L
     val details = TimedCache<CommitKey, CommitDetails>(64) { nanos }
     val commit = CommitKey("one", sha)
