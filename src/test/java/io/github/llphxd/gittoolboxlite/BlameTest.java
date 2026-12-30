@@ -29,6 +29,7 @@ public class BlameTest {
         var doc = "https://docs.example/PROJ-123";
         var expected = "https://tracker.example/issues/456";
         assertNull(MenuActionsKt.issueUrl(doc, rules, () -> null));
+        assertNull(MenuActionsKt.issueUrl("İ HTTP://docs.example/PROJ-123", rules, () -> null));
         for (String text : List.of("See " + doc + " then fix PROJ-456", "PROJ-456 " + doc,
                 "#42 https://example.org/a " + doc + " PROJ-456", "PROJ-456")) {
             assertEquals(expected, MenuActionsKt.issueUrl(text, rules, () -> {

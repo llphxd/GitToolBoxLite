@@ -170,9 +170,10 @@ internal fun showGitLog(owner: com.intellij.openapi.project.Project, file: com.i
 }
 
 internal fun issueUrl(body: String, rules: List<IssueNavigationLink>, origin: () -> CommitLink?): String? {
-    // Keep the original text and offsets intact for user-defined regexes.
-    val urls = generateSequence(URLUtil.findUrl(body, 0, body.length)) {
-        URLUtil.findUrl(body, it.endOffset, body.length)
+    // URLUtil expects lowercase schemes. Fold one character at a time to preserve UTF-16 offsets.
+    val scan = buildString(body.length) { body.forEach { append(it.lowercaseChar()) } }
+    val urls = generateSequence(URLUtil.findUrl(scan, 0, scan.length)) {
+        URLUtil.findUrl(scan, it.endOffset, scan.length)
     }.toList()
     fun outsideUrls(start: Int, end: Int) = urls.none { start < it.endOffset && end > it.startOffset }
 
