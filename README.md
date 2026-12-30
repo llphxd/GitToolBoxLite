@@ -10,9 +10,9 @@ GitToolBoxLite 在 IntelliJ IDEA 中显示当前行的最后一次提交。无�
 
 当前为未签名的发布候选版，仅供测试，尚未正式发布。
 
-1.0.0-rc.8 面向 IDEA 2026.1–2026.3（261–263 系列）。请启用 IDEA 的 Git 插件，并配置本机 Git。
+1.0.0-rc.9 面向 IDEA 2026.1–2026.3（261–263 系列）。请启用 IDEA 的 Git 插件，并配置本机 Git。
 
-1. 准备 `GitToolBoxLite-1.0.0-rc.8.zip`，无需解压。自己构建时可运行 `./scripts/dev check buildPlugin verifyPluginStructure`，安装包位于 `build/distributions/`。
+1. 准备 `GitToolBoxLite-1.0.0-rc.9.zip`，无需解压。自己构建时可运行 `./scripts/dev check buildPlugin verifyPluginStructure`，安装包位于 `build/distributions/`。
 2. 打开 **设置 → 插件 → 齿轮菜单 → 从磁盘安装插件**，选择 ZIP，按 IDEA 提示完成安装。
 3. 打开 **设置 → 版本控制 → GitToolBoxLite** 调整显示。插件不会定时访问远程仓库。
 
@@ -44,7 +44,7 @@ GitToolBoxLite 在 IntelliJ IDEA 中显示当前行的最后一次提交。无�
 
 - **Git 日志** 定位本次提交，**涉及文件** 打开 IDEA 的提交变更列表。点击短哈希打开提交网页，未识别远端时复制完整哈希。点击 **…** 可复制作者、摘要或完整提交信息。
 - **Show Inline Blame** 与设置页同步。关闭后仍可手动查看详情。
-- **Open Issue Link** 优先使用 IDEA 议题导航中的 HTTPS 规则，再尝试提交说明中的 `#42` 这类编号。
+- **Open Issue Link** 优先使用 IDEA 议题导航中的 HTTPS 规则，再尝试提交说明中的 `#42` 这类编号。两种方式都会跳过网址内的编号。
 - GitHub 仓库的链接操作显示 GitHub 图标，其他仓库使用通用图标。可以打开或复制仓库、文件、文件最近提交和当前行提交的链接。文件链接固定到本地 HEAD，未推送的提交可能暂时无法在远端查看。
 
 ### 查看当前行历史
