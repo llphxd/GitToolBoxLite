@@ -41,3 +41,15 @@ with zipfile.ZipFile(archive) as dist:
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n")
 print(archive.name, digest)
+
+updates = archive.parent / "updatePlugins.xml"
+if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+    url = f"https://github.com/llphxd/GitToolBoxLite/releases/download/v{version}/{archive.name}"
+    plugins = xml.Element("plugins")
+    entry = xml.SubElement(plugins, "plugin", id=actual.findtext("id"), version=version, url=url)
+    xml.SubElement(entry, "idea-version", actual.find("idea-version").attrib)
+    xml.indent(plugins)
+    xml.ElementTree(plugins).write(updates, encoding="utf-8", xml_declaration=True)
+    print(updates.name)
+else:
+    updates.unlink(missing_ok=True)
