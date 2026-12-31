@@ -1,6 +1,12 @@
-# GitToolBoxLite 1.0.0-rc.8 发布检查
+# GitToolBoxLite 1.0.0-rc.9 发布检查
 
 当前为测试候选版，未签名、未发布。
+
+## RC.9 验证
+
+- 使用 IDEA SDK 测试 Open Issue Link。提交说明为 `See https://docs.example/PROJ-123 then fix PROJ-456` 时选择正文里的 456，只有网址时不跳转。
+- 网址的查询参数和片段中的 `#数字` 不参与回退匹配。保留正文中最早的 HTTPS 议题规则匹配，命中规则时不读取远程地址。
+- 本地 147 项检查、Gradle 测试及结构检查通过。新增的两项议题测试由 Gradle JUnit 执行，不计入本地脚本的 147 项。
 
 ## RC.8 验证
 
@@ -61,7 +67,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 ./scripts/local
 ./scripts/dev check buildPlugin verifyPluginStructure
 ./scripts/check-package
-(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.8.zip.sha256)
+(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.9.zip.sha256)
 ```
 
 正式分发使用 build/distributions 中的 ZIP。build/local 仅供离线开发测试。校验文件需和目标安装包配套生成，不要沿用旧构建的摘要。
@@ -70,7 +76,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 ```sh
 "$IDE_CONTENTS/jbr/Contents/Home/bin/java" -jar "$VERIFIER_JAR" check-plugin \
-  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.8.zip" "$IDE_CONTENTS" \
+  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.9.zip" "$IDE_CONTENTS" \
   -offline -verification-reports-dir "$PWD/build/verifier-final"
 ```
 

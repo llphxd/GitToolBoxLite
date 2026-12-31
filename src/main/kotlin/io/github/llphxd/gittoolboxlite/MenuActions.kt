@@ -16,6 +16,7 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.vcs.IssueNavigationConfiguration
 import com.intellij.openapi.vcs.IssueNavigationLink
+import com.intellij.util.io.URLUtil
 import com.intellij.vcs.log.impl.HashImpl
 import com.intellij.vcs.log.impl.VcsProjectLog
 import git4idea.GitUtil
@@ -122,8 +123,7 @@ internal fun runLineAction(editor: Editor, action: String) {
                         if (target == "ShowLine") {
                             details = CommitDetails(body, origin()?.commit(hash), text?.substringBefore('\u0000').orEmpty())
                         } else {
-                            url = configuredIssue(body, IssueNavigationConfiguration.getInstance(owner).links)
-                                ?: origin()?.issue(body)
+                            url = issueUrl(body, IssueNavigationConfiguration.getInstance(owner).links, ::origin)
                         }
                     }
                     "Repository" -> url = origin()?.url
@@ -169,10 +169,18 @@ internal fun showGitLog(owner: com.intellij.openapi.project.Project, file: com.i
     else VcsProjectLog.getInstance(owner).showRevisionInMainLog(root, HashImpl.build(hash))
 }
 
-// Only configured issue rules may supply a URL, not arbitrary links in commit text.
-internal fun configuredIssue(body: String, rules: List<IssueNavigationLink>): String? {
+internal fun issueUrl(body: String, rules: List<IssueNavigationLink>, origin: () -> CommitLink?): String? {
+    // URLUtil expects lowercase schemes. Fold one character at a time to preserve UTF-16 offsets.
+    val scan = buildString(body.length) { body.forEach { append(it.lowercaseChar()) } }
+    val urls = generateSequence(URLUtil.findUrl(scan, 0, scan.length)) {
+        URLUtil.findUrl(scan, it.endOffset, scan.length)
+    }.toList()
+    fun outsideUrls(start: Int, end: Int) = urls.none { start < it.endOffset && end > it.startOffset }
+
     val matches = mutableListOf<IssueNavigationConfiguration.LinkMatch>()
     for (rule in rules) IssueNavigationConfiguration.findIssueLinkMatches(body, rule, matches)
-    return matches.asSequence().filter { it.targetUrl.startsWith("https://") }
+    return matches.asSequence()
+        .filter { it.targetUrl.startsWith("https://") && outsideUrls(it.range.startOffset, it.range.endOffset) }
         .minByOrNull { it.range.startOffset }?.targetUrl
+        ?: origin()?.issue(body) { outsideUrls(it.first, it.last + 1) }
 }

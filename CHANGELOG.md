@@ -1,5 +1,10 @@
 # GitToolBoxLite
 
+## 1.0.0-rc.9
+
+- 修复 Open Issue Link 将网址中的议题编号误作跳转目标的问题，覆盖 IDEA 议题规则和 `#数字` 回退匹配。
+- Skip references inside URLs when resolving configured issues and fallback `#number` links.
+
 ## 1.0.0-rc.8
 
 - 行尾提示和行历史按原始文本定位，避免 Git textconv 改变行号。卸载时清理编辑器会话，打开设置页时再创建控件。
