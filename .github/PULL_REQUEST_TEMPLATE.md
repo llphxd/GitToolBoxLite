@@ -1,10 +1,10 @@
-## 修改内容
+## Changes
 
-说明要解决的问题及本次改动。
+Describe the problem and how this change solves it.
 
-## 验证方式
+## Verification
 
-列出执行的检查、使用的 IDEA 版本和已知局限。界面改动请附脱敏截图。
+List the checks you ran, the IDEA version and any known limitations. For UI changes, include screenshots with sensitive information removed.
 
-- [ ] 已确认不包含本地路径、凭据或构建产物
-- [ ] 已检查中英文界面及相关测试
+- [ ] No local paths, credentials or build artifacts are included.
+- [ ] I checked the English and Simplified Chinese UI and relevant tests, where applicable.
