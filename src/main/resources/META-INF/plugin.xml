@@ -33,6 +33,10 @@
         <statusBarWidgetFactory id="GitToolBoxLite.Blame" implementation="io.github.llphxd.gittoolboxlite.BlameFactory" order="after GitToolBoxLite.Sync"/>
         <editorFactoryListener implementation="io.github.llphxd.gittoolboxlite.InlineListener"/>
     </extensions>
+    <applicationListeners>
+        <listener class="io.github.llphxd.gittoolboxlite.InlineListener"
+                  topic="com.intellij.ide.plugins.DynamicPluginListener"/>
+    </applicationListeners>
     <actions>
         <group id="GitToolBoxLite.Menu" text="GitToolBoxLite" popup="true" icon="/META-INF/lite.svg">
             <add-to-group group-id="VersionControlsGroup" anchor="after" relative-to-action="VcsFileGroupPopup"/>

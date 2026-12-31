@@ -23,7 +23,7 @@ The English submenu appears directly below Git. Link actions use the GitHub icon
 ![Editor menu](docs/images/menu-en.png)
 ![Commit details](docs/images/card-en.png)
 
-Open or copy links to the repository, file at HEAD, latest file commit or line commit. Local commits must be pushed before they are available online. Issue links use configured HTTPS issue navigation rules or a reference such as `#42` in the commit message.
+Open or copy links to the repository, file at HEAD, latest file commit or line commit. Local commits must be pushed before they are available online. Issue links use configured HTTPS issue navigation rules or a reference such as `#42` in the commit message. Both ignore references inside URLs.
 
 Choose **GitToolBoxLite → Show Line History**. Select a commit to see its changes. History follows up to 30 commits using Git blame and `git log -L`. Save edits first. Uncommitted lines have no history, and shallow clones may have incomplete history.
 
