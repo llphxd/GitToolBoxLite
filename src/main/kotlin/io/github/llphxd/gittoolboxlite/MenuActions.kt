@@ -15,6 +15,8 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.vcs.IssueNavigationConfiguration
+import com.intellij.openapi.vcs.IssueNavigationLink
+import com.intellij.util.io.URLUtil
 import com.intellij.vcs.log.impl.HashImpl
 import com.intellij.vcs.log.impl.VcsProjectLog
 import git4idea.GitUtil
@@ -121,9 +123,7 @@ internal fun runLineAction(editor: Editor, action: String) {
                         if (target == "ShowLine") {
                             details = CommitDetails(body, origin()?.commit(hash), text?.substringBefore('\u0000').orEmpty())
                         } else {
-                            url = IssueNavigationConfiguration.getInstance(owner).findIssueLinks(body)
-                                .firstOrNull { it.isIssueMatch && it.targetUrl.startsWith("https://") }?.targetUrl
-                                ?: origin()?.issue(body)
+                            url = issueUrl(body, IssueNavigationConfiguration.getInstance(owner).links, ::origin)
                         }
                     }
                     "Repository" -> url = origin()?.url
@@ -167,4 +167,20 @@ internal fun showGitLog(owner: com.intellij.openapi.project.Project, file: com.i
     val root = GitRepositoryManager.getInstance(owner).getRepositoryForFileQuick(file)?.root
     if (root == null) VcsProjectLog.getInstance(owner).showRevisionInMainLog(HashImpl.build(hash))
     else VcsProjectLog.getInstance(owner).showRevisionInMainLog(root, HashImpl.build(hash))
+}
+
+internal fun issueUrl(body: String, rules: List<IssueNavigationLink>, origin: () -> CommitLink?): String? {
+    // URLUtil expects lowercase schemes. Fold one character at a time to preserve UTF-16 offsets.
+    val scan = buildString(body.length) { body.forEach { append(it.lowercaseChar()) } }
+    val urls = generateSequence(URLUtil.findUrl(scan, 0, scan.length)) {
+        URLUtil.findUrl(scan, it.endOffset, scan.length)
+    }.toList()
+    fun outsideUrls(start: Int, end: Int) = urls.none { start < it.endOffset && end > it.startOffset }
+
+    val matches = mutableListOf<IssueNavigationConfiguration.LinkMatch>()
+    for (rule in rules) IssueNavigationConfiguration.findIssueLinkMatches(body, rule, matches)
+    return matches.asSequence()
+        .filter { it.targetUrl.startsWith("https://") && outsideUrls(it.range.startOffset, it.range.endOffset) }
+        .minByOrNull { it.range.startOffset }?.targetUrl
+        ?: origin()?.issue(body) { outsideUrls(it.first, it.last + 1) }
 }

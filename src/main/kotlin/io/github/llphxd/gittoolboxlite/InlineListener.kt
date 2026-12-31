@@ -1,5 +1,7 @@
 package io.github.llphxd.gittoolboxlite
 
+import com.intellij.ide.plugins.DynamicPluginListener
+import com.intellij.ide.plugins.IdeaPluginDescriptor
 import com.intellij.ide.trustedProjects.TrustedProjects
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
@@ -29,21 +31,28 @@ class InlineLifetime : Disposable {
     override fun dispose() {}
 }
 
-class InlineListener : EditorFactoryListener {
-    private val key = Key.create<InlineSession>("GitToolBoxLite.session")
+private val sessionKey = Key.create<InlineSession>("GitToolBoxLite.session")
 
-    override fun editorCreated(event: EditorFactoryEvent) {
-        val editor = event.editor
+class InlineListener : EditorFactoryListener, DynamicPluginListener {
+    override fun editorCreated(event: EditorFactoryEvent) = attach(event.editor)
+
+    override fun pluginLoaded(pluginDescriptor: IdeaPluginDescriptor) {
+        if (pluginDescriptor.pluginId.idString == "io.github.llphxd.gittoolboxlite") {
+            EditorFactory.getInstance().allEditors.forEach(::attach)
+        }
+    }
+
+    private fun attach(editor: Editor) {
         val project = editor.project ?: return
-        if (editor.editorKind != EditorKind.MAIN_EDITOR || editor.isViewer || project.isDefault) return
+        if (editor.editorKind != EditorKind.MAIN_EDITOR || editor.isViewer || project.isDefault ||
+            project.isDisposed || editor.isDisposed || editor.getUserData(sessionKey) != null) return
         val session = InlineSession(editor, project)
         Disposer.register(project.service<InlineLifetime>(), session)
-        editor.putUserData(key, session)
+        editor.putUserData(sessionKey, session)
     }
 
     override fun editorReleased(event: EditorFactoryEvent) {
-        event.editor.getUserData(key)?.let { Disposer.dispose(it) }
-        event.editor.putUserData(key, null)
+        event.editor.getUserData(sessionKey)?.let { Disposer.dispose(it) }
     }
 }
 
@@ -188,6 +197,7 @@ private class InlineSession(private val editor: Editor, private val project: Pro
 
     override fun dispose() {
         closed = true
+        if (editor.getUserData(sessionKey) === this) editor.putUserData(sessionKey, null)
         editor.contentComponent.removeFocusListener(focus)
         reset()
     }

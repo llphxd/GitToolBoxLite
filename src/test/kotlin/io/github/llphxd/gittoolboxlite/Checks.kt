@@ -10,18 +10,18 @@ fun main(args: Array<String>) {
             check(process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0)
             return process.inputStream.bufferedReader().readText()
         }
-        val start = historyStart(git("-C", "sub", "blame", "--porcelain", "-L", "3,3", "--", "示例 file"))!!
+        val start = historyStart(git("-C", "sub", "blame", NO_TEXTCONV, "--porcelain", "-L", "3,3", "--", "示例 file"))!!
         check(start.line == 2 && start.path == "sub/示例 file")
         val entries = parseHistory(git(*start.logArgs().toTypedArray()))
         check(entries.map { it.summary } == listOf("修改一行", "初始版本"))
         check(entries.first().hash == start.hash)
-        check(historyStart(git("-C", "sub", "blame", "--porcelain", "-L", "1,1", "--", "示例 file")) == null)
+        check(historyStart(git("-C", "sub", "blame", NO_TEXTCONV, "--porcelain", "-L", "1,1", "--", "示例 file")) == null)
         println("4 Git line history checks passed")
         val disk = java.io.File("sub/示例 file")
         val before = disk.readBytes()
         fun unsaved(text: String): Map<Int, Blame> {
             val bytes = checkNotNull(BlameSnapshot(text, Charsets.UTF_8, "\n", null).bytes())
-            return parseBlock(git("-C", "sub", "blame", "--porcelain", "--contents", "-", "--", "示例 file", input = bytes))
+            return parseBlock(git("-C", "sub", "blame", NO_TEXTCONV, "--porcelain", "--contents", "-", "--", "示例 file", input = bytes))
         }
         val inserted = unsaved("新行\nfirst\nupdated\nthird\n")
         check(inserted[0]?.hash == "0".repeat(40))
@@ -37,6 +37,23 @@ fun main(args: Array<String>) {
         java.io.File("new file").writeText("new")
         check(status()?.changed == 3)
         println("3 changed file checks passed")
+
+        val demo = java.io.File("demo.md")
+        demo.writeText("a\nb\nc\n")
+        git("add", "demo.md")
+        git("commit", "-qm", "original", "--", "demo.md")
+        demo.writeText("a\nB\nc\n")
+        git("commit", "-qm", "second", "--", "demo.md")
+        java.io.File(".gitattributes").writeText("*.md diff=review\n")
+        git("config", "diff.review.textconv", "sed '1d'")
+        val saved = parseBlock(git("blame", NO_TEXTCONV, "--porcelain", "-L", "1,3", "--", "demo.md"))
+        check((0..2).map { saved[it]?.summary } == listOf("original", "second", "original"))
+        val edited = parseBlock(git("blame", NO_TEXTCONV, "--porcelain", "--contents", "-", "--", "demo.md",
+            input = "a\nEDIT\nc\n".toByteArray()))
+        check(edited[0] == saved[0] && edited[1]?.hash == "0".repeat(40) && edited[2] == saved[2])
+        val first = historyStart(git("blame", NO_TEXTCONV, "--porcelain", "-L", "1,1", "--", "demo.md"))
+        check(first?.hash == saved[0]?.hash && first?.line == 1)
+        println("3 textconv checks passed")
         return
     }
     if (args.size == 1) {

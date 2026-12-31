@@ -45,7 +45,8 @@ internal fun CommitLink.file(hash: String, path: String): String? {
     return "${route()}/blob/$hash/$encoded"
 }
 
-internal fun CommitLink.issue(text: String): String? {
-    val id = Regex("""(?<![\w/])#([1-9][0-9]*)\b""").find(text)?.groupValues?.get(1) ?: return null
+internal fun CommitLink.issue(text: String, accept: (IntRange) -> Boolean = { true }): String? {
+    val id = Regex("""(?<![\w/])#([1-9][0-9]*)\b""").findAll(text)
+        .firstOrNull { accept(it.range) }?.groupValues?.get(1) ?: return null
     return "${route()}/issues/$id"
 }
