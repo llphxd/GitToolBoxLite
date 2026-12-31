@@ -8,7 +8,7 @@ GitToolBoxLite 在 IntelliJ IDEA 中显示当前行的最后一次提交。无�
 
 ## 安装与使用
 
-1.0.0 正在发布前验证。当前构建未签名，仅供本地测试。
+从 [GitHub Release](https://github.com/llphxd/GitToolBoxLite/releases/tag/v1.0.0) 下载插件 ZIP 和对应的 SHA-256 校验文件。1.0.0 未签名，IDEA 安装时可能提示安全警告。
 
 1.0.0 面向 IDEA 2026.1–2026.3（261–263 系列）。请启用 IDEA 的 Git 插件，并配置本机 Git。
 

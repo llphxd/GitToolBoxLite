@@ -8,7 +8,7 @@ See who last changed a line, when they changed it, and what the commit said. Fol
 
 ## Install
 
-Version 1.0.0 is undergoing final checks. The unsigned build is for local testing only.
+Download the plugin ZIP and its SHA-256 checksum from [GitHub Releases](https://github.com/llphxd/GitToolBoxLite/releases/tag/v1.0.0). Version 1.0.0 is unsigned, so IDEA may show a warning during installation.
 
 Version 1.0.0 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundled Git plugin and configure a local Git executable.
 
