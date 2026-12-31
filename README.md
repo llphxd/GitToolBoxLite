@@ -16,6 +16,16 @@ Version 1.0.0 targets IDEA 2026.1–2026.3 (builds 261–263). Enable the bundle
 2. Open **Settings → Plugins → Gear → Install Plugin from Disk**, select the ZIP and follow the IDE prompts.
 3. Open a tracked text file in a trusted Git project. Pause on a line to see the author, local date and subject.
 
+## Get updates in IDEA
+
+In **Settings → Plugins → ⚙ → Manage Plugin Repositories**, add this URL once:
+
+```text
+https://github.com/llphxd/GitToolBoxLite/releases/latest/download/updatePlugins.xml
+```
+
+If you installed from disk, go to **Installed → GitToolBoxLite → Additional Info → Updates from** and select this repository if prompted. IDEA checks for compatible stable releases through its plugin updater. You can also keep installing ZIPs manually.
+
 ## Explore a line
 
 The English submenu appears directly below Git. Link actions use the GitHub icon for GitHub repositories. Right-click **GitToolBoxLite → Show Blame Details** or press `Alt+Shift+B` (`⌥⇧B` on macOS). Clicking the status bar Blame label also opens the card. It shows the file and line, author, email, timestamp and up to 4,096 characters of the commit message. Jump to the Git log, inspect affected files or copy the full revision. Use **…** to copy the author, subject or full commit.

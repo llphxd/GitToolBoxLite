@@ -1,0 +1,37 @@
+name: Check IDEA update source
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  updates:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the latest stable release through the public update URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          base="https://github.com/$GITHUB_REPOSITORY/releases"
+          zip="GitToolBoxLite-${tag#v}.zip"
+          curl -fsSL --retry 3 "$base/latest/download/updatePlugins.xml?build=IU-261.1" -o updatePlugins.xml
+          python3 - "${tag#v}" "$base/download/$tag/$zip" <<'PY'
+          import sys
+          import xml.etree.ElementTree as xml
+
+          root = xml.parse("updatePlugins.xml")
+          plugin = root.find("./plugin[@id='io.github.llphxd.gittoolboxlite']")
+          if plugin is None or plugin.get("version") != sys.argv[1] or plugin.get("url") != sys.argv[2]:
+              sys.exit("Update source does not match the latest stable release")
+          PY
+          curl -fsSL --retry 3 "$base/download/$tag/$zip" -o "$zip"
+          curl -fsSL --retry 3 "$base/download/$tag/$zip.sha256" -o "$zip.sha256"
+          sha256sum "$zip" | diff - "$zip.sha256"

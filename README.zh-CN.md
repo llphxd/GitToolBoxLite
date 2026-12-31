@@ -22,6 +22,16 @@ GitToolBoxLite 在 IntelliJ IDEA 中显示当前行的最后一次提交。无�
 - 切换行或失去焦点时取消旧查询，后台 Git 命令超时为 5 秒。未跟踪文件不自动显示提示。
 - 依赖 IDEA 的 Git 插件，使用其配置的本机 Git 可执行文件。
 
+## 在 IDEA 中接收更新
+
+在 **设置 → 插件 → ⚙ → 管理插件仓库** 中添加以下地址，只需配置一次。
+
+```text
+https://github.com/llphxd/GitToolBoxLite/releases/latest/download/updatePlugins.xml
+```
+
+从磁盘安装的用户如果收到选择更新来源的提示，请在 **已安装 → GitToolBoxLite → 其他信息（Additional Info）→ 更新来源（Updates from）** 中选择该仓库。IDEA 会通过内置插件更新机制检查兼容的正式版。也可以继续手动安装 ZIP。
+
 ## 自动查询策略
 
 | 条件 | 每次查询范围 |
