@@ -1,9 +1,16 @@
-# GitToolBoxLite 1.0.0-rc.9 发布检查
+# GitToolBoxLite 1.0.0 发布检查
 
-当前为测试候选版，未签名、未发布。
+1.0.0 通过 GitHub Release 分发未签名的 ZIP 和配套 SHA-256 校验文件。RC.9 日常试用未发现问题，专项场景以实际验证记录为准。
+
+## 1.0.0 本地验证
+
+- 147 项本地检查、Gradle 测试、构建、插件结构检查和 ZIP 校验通过。
+- 本机构建的 1.0.0 与 RC.9 分发包内的 65 个类文件逐字节相同。JAR 内仅插件描述文件和清单有差异，插件 ID 和兼容范围保持不变。
+- 用随包发布的 SHA-256 文件核对 ZIP。如后续提供签名包，需另行计算其校验值。
 
 ## RC.9 验证
 
+- Plugin Verifier 1.411 对同一份 RC.9 安装包的检查结果均为 Compatible（IU-261.22158.277、IU-262.8665.258、IU-263.8311.190）。三版均提示注释配色使用实验性高亮接口。每个版本的 SDK 均通过 9 个议题匹配场景，未做三版本完整 GUI 测试。
 - 使用 IDEA SDK 测试 Open Issue Link。提交说明为 `See https://docs.example/PROJ-123 then fix PROJ-456` 时选择正文里的 456，只有网址时不跳转。
 - 网址的查询参数和片段中的 `#数字` 不参与回退匹配。保留正文中最早的 HTTPS 议题规则匹配，命中规则时不读取远程地址。
 - 本地 147 项检查、Gradle 测试及结构检查通过。新增的两项议题测试由 Gradle JUnit 执行，不计入本地脚本的 147 项。
@@ -67,7 +74,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 ./scripts/local
 ./scripts/dev check buildPlugin verifyPluginStructure
 ./scripts/check-package
-(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0-rc.9.zip.sha256)
+(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0.zip.sha256)
 ```
 
 正式分发使用 build/distributions 中的 ZIP。build/local 仅供离线开发测试。校验文件需和目标安装包配套生成，不要沿用旧构建的摘要。
@@ -76,7 +83,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 ```sh
 "$IDE_CONTENTS/jbr/Contents/Home/bin/java" -jar "$VERIFIER_JAR" check-plugin \
-  "$PWD/build/distributions/GitToolBoxLite-1.0.0-rc.9.zip" "$IDE_CONTENTS" \
+  "$PWD/build/distributions/GitToolBoxLite-1.0.0.zip" "$IDE_CONTENTS" \
   -offline -verification-reports-dir "$PWD/build/verifier-final"
 ```
 
