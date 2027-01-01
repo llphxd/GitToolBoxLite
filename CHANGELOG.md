@@ -1,5 +1,11 @@
 # GitToolBoxLite
 
+## 1.0.1-rc.1
+
+- Support IntelliJ IDEA 2025.2 through 2026.3 using a shared document save callback.
+
+- 扩展支持范围至 IntelliJ IDEA 2025.2～2026.3，使用各版本共有的文档保存事件刷新行尾提交信息。
+
 ## 1.0.0
 
 - Customize inline blame templates and colors. Unchanged lines keep their attribution while you edit.

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "io.github.llphxd"
-version = "1.0.0"
+version = "1.0.1-rc.1"
 
 repositories {
     mavenCentral()
@@ -15,7 +15,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     intellijPlatform {
         val ciVersion = providers.gradleProperty("ciIdeaVersion").orNull
-        if (ciVersion != null) intellijIdea(ciVersion)
+        if (ciVersion != null) intellijIdeaCommunity(ciVersion)
         else local(providers.environmentVariable("IDEA_HOME").orElse("/Applications/IntelliJ IDEA.app").get())
         bundledPlugin("Git4Idea")
     }
@@ -26,7 +26,7 @@ intellijPlatform {
     buildSearchableOptions = false
     pluginConfiguration {
         ideaVersion {
-            sinceBuild = "261"
+            sinceBuild = "252"
             untilBuild = "263.*"
         }
     }

@@ -1,6 +1,13 @@
-# GitToolBoxLite 1.0.0 发布检查
+# GitToolBoxLite 发布检查
 
 1.0.0 通过 GitHub Release 分发未签名的 ZIP 和配套 SHA-256 校验文件。RC.9 日常试用未发现问题，专项场景以实际验证记录为准。
+
+## 1.0.1-rc.1 本地验证
+
+- 最低构建号为 252。2025.1 缺少现用的项目信任检查和 Git 日志跳转 API，不为它单独适配。2025.2 缺少 `afterDocumentSaved`，单看 Plugin Verifier 仍可得到 Compatible。改用 `beforeDocumentSaving`，在现有 `invokeLater` 回调中安排刷新，保留编辑停顿和未保存快照逻辑。
+- 用 2025.2 Apple 芯片版 SDK 执行 Gradle check、buildPlugin 和 verifyPluginStructure，均通过。2026.3.1 环境下的 147 项本地检查通过。
+- Plugin Verifier 1.411 对同一候选包检查 IC-252.23892.409、IU-253.28294.334、IU-263.8311.190 均为 Compatible，各有一处注释配色实验性 API 提示。每个 SDK 的 9 个议题链接用例通过。此候选包未重测 2026.1 和 2026.2。
+- 2025.2 首次启动停在语言和地区选择页，改用无界面编辑器。2026.3.1 使用图形沙箱。两版都模拟编辑器获得焦点，在临时 Git 仓库执行各 18 次行尾显示检查，覆盖注释配色、插入、删除、保存和连续输入。2025.2 尚未完成完整图形界面试用。
 
 ## 1.0.0 本地验证
 
@@ -74,7 +81,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 ./scripts/local
 ./scripts/dev check buildPlugin verifyPluginStructure
 ./scripts/check-package
-(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.0.zip.sha256)
+(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.1-rc.1.zip.sha256)
 ```
 
 正式分发使用 build/distributions 中的 ZIP。build/local 仅供离线开发测试。校验文件需和目标安装包配套生成，不要沿用旧构建的摘要。
@@ -83,7 +90,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 ```sh
 "$IDE_CONTENTS/jbr/Contents/Home/bin/java" -jar "$VERIFIER_JAR" check-plugin \
-  "$PWD/build/distributions/GitToolBoxLite-1.0.0.zip" "$IDE_CONTENTS" \
+  "$PWD/build/distributions/GitToolBoxLite-1.0.1-rc.1.zip" "$IDE_CONTENTS" \
   -offline -verification-reports-dir "$PWD/build/verifier-final"
 ```
 
@@ -93,7 +100,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 1. 在最低版本和实际使用环境安装 ZIP，检查菜单、切换分支、未提交行、长摘要复制和禁用插件后的行为。
 2. 验证「配置 Git 自动提取」在同一窗口切换至 Git 设置。检查 IDE 提取后状态栏是否更新，插件不应自行发起定时提取。
-3. 确认仓库可见性、发布渠道和签名安排。构建工作流使用只读仓库权限，针对 2026.1 运行 Gradle 测试与结构检查，保存 ZIP 和校验文件，不执行发布。首次运行需要下载 IDE 和构建依赖。
+3. 确认仓库可见性、发布渠道和签名安排。构建工作流使用只读仓库权限，针对 2025.2 运行 Gradle 测试与结构检查，保存 ZIP 和校验文件，不执行发布。首次运行需要下载 IDE 和构建依赖。
 4. 核对发布版本、更新日志、许可证与校验值。仅在明确决定发布后创建标签并上传对应产物。
 
 ## IDEA 更新源
