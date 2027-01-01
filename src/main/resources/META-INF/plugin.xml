@@ -1,21 +1,30 @@
 <idea-plugin>
     <id>io.github.llphxd.gittoolboxlite</id>
     <name>GitToolBoxLite</name>
-    <vendor>llphxd</vendor>
-    <version>1.0.1-rc.1</version>
+    <vendor url="https://github.com/llphxd/GitToolBoxLite">llphxd</vendor>
+    <version>1.0.1</version>
     <idea-version since-build="252" until-build="263.*"/>
     <resource-bundle>messages.LiteBundle</resource-bundle>
     <description><![CDATA[
-        See who last changed the current line, when it changed, and why.
+        Inline Git blame for the current line. See the author, date and commit message beside your code.
         <ul>
-          <li>Customize inline Git blame with templates, colors and relative dates.</li>
-          <li>Right-click for commit details or follow the line history to earlier changes.</li>
-          <li>Check branch divergence and optional changed-file counts in the status bar.</li>
+          <li>Right-click a line to read the commit, inspect affected files or follow the line history.</li>
+          <li>Open or copy links to a file, repository or commit on a supported Git host.</li>
+          <li>Check ahead and behind counts in the status bar. The counts reflect the last fetch. GitToolBoxLite does not schedule its own fetches.</li>
+          <li>Choose a preset or customize the template, date format and colors with a live preview.</li>
         </ul>
-        Configure automatic fetch in the IDE’s Git settings.<br/>
-        在行尾查看提交作者、时间和摘要，右键查看详情并追溯当前行历史。
-        支持自定义模板和配色、分支同步状态及跳转至 IDE 的 Git 自动提取设置。
-        <p><a href="https://github.com/llphxd/GitToolBoxLite">View on GitHub · 在 GitHub 上查看项目</a></p>
+        <p>Enable the bundled Git plugin, configure Git in your IDE and open a tracked text file in a trusted project.</p>
+        <p>GitToolBoxLite is an independent open-source project. It is not affiliated with GitToolBox or the Git project.</p>
+        <p>在当前行行尾查看 Git 提交作者、时间和摘要。</p>
+        <ul>
+          <li>右键查看提交详情、受影响的文件，或追溯当前行的修改历史。</li>
+          <li>在支持的代码托管平台上打开或复制文件、仓库和提交链接。</li>
+          <li>状态栏显示当前分支相对上游领先和落后的提交数。数据以上次提取为准，插件不会自行定时提取。</li>
+          <li>选择预设或自定义模板、日期格式和配色，实时预览效果。</li>
+        </ul>
+        <p>启用 IDE 自带的 Git 插件并配置 Git 后，在受信任的项目中打开 Git 已跟踪的文本文件即可使用。</p>
+        <p>GitToolBoxLite 是独立开源项目，与 GitToolBox 和 Git 官方项目均无隶属关系。</p>
+        <p><a href="https://github.com/llphxd/GitToolBoxLite">Source code · 源码</a> · <a href="https://github.com/llphxd/GitToolBoxLite/issues">Report an issue · 反馈问题</a></p>
     ]]></description>
     <change-notes><![CDATA[
         Adds support for IntelliJ IDEA 2025.2 and 2025.3. Inline blame refreshes when you save a file.<br/>
