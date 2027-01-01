@@ -1,5 +1,13 @@
 # GitToolBoxLite
 
+## 1.0.1
+
+- Add support for IntelliJ IDEA 2025.2 and 2025.3. Keep inline blame up to date when saving a file.
+- Expand the English and Simplified Chinese plugin overview with setup instructions and links to the source and issue tracker.
+
+- 新增对 IntelliJ IDEA 2025.2 和 2025.3 的支持，保存文件时刷新行尾提交信息。
+- 完善中英文插件简介，补充使用说明、源码及问题反馈链接。
+
 ## 1.0.1-rc.1
 
 - Support IntelliJ IDEA 2025.2 through 2026.3 using a shared document save callback.

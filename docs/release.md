@@ -2,6 +2,11 @@
 
 1.0.0 通过 GitHub Release 分发未签名的 ZIP 和配套 SHA-256 校验文件。RC.9 日常试用未发现问题，专项场景以实际验证记录为准。
 
+## 1.0.1 正式包
+
+- 已完成 1.0.1-rc.1 日常试用。正式包沿用候选版的运行时代码、插件 ID、H1 图标和 252 至 263.* 的兼容范围。更新中英文说明和项目链接，暂不做开发者签名。
+- 核对正式包与候选包的全部 class 文件、资源、版本和兼容范围。发布时使用同一构建生成的 ZIP、SHA-256 和更新源 XML。
+
 ## 1.0.1-rc.1 本地验证
 
 - 最低构建号为 252。2025.1 缺少现用的项目信任检查和 Git 日志跳转 API，不为它单独适配。2025.2 缺少 `afterDocumentSaved`，单看 Plugin Verifier 仍可得到 Compatible。改用 `beforeDocumentSaving`，在现有 `invokeLater` 回调中安排刷新，保留编辑停顿和未保存快照逻辑。
@@ -81,7 +86,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 ./scripts/local
 ./scripts/dev check buildPlugin verifyPluginStructure
 ./scripts/check-package
-(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.1-rc.1.zip.sha256)
+(cd build/distributions && shasum -a 256 -c GitToolBoxLite-1.0.1.zip.sha256)
 ```
 
 正式分发使用 build/distributions 中的 ZIP。build/local 仅供离线开发测试。校验文件需和目标安装包配套生成，不要沿用旧构建的摘要。
@@ -90,7 +95,7 @@ Verifier 仍报告两处弃用 API 使用，均来自 SyncWidget 的 StatusBarWi
 
 ```sh
 "$IDE_CONTENTS/jbr/Contents/Home/bin/java" -jar "$VERIFIER_JAR" check-plugin \
-  "$PWD/build/distributions/GitToolBoxLite-1.0.1-rc.1.zip" "$IDE_CONTENTS" \
+  "$PWD/build/distributions/GitToolBoxLite-1.0.1.zip" "$IDE_CONTENTS" \
   -offline -verification-reports-dir "$PWD/build/verifier-final"
 ```
 

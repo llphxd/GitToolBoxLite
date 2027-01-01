@@ -8,13 +8,11 @@ GitToolBoxLite 在 IntelliJ IDEA 中显示当前行的最后一次提交。无�
 
 ## 安装与使用
 
-当前源码构建的 1.0.1-rc.1 支持 IDEA 2025.2～2026.3（252～263 系列）。
+1.0.1 支持 IntelliJ IDEA 2025.2～2026.3（252～263 系列），1.0.0 支持 IDEA 2026.1～2026.3。请启用 IDE 自带的 Git 插件，并配置本机 Git。
 
-从 [GitHub Release](https://github.com/llphxd/GitToolBoxLite/releases/tag/v1.0.0) 下载插件 ZIP 和对应的 SHA-256 校验文件。1.0.0 未签名，IDEA 安装时可能提示安全警告。
+从 [GitHub Releases](https://github.com/llphxd/GitToolBoxLite/releases/latest) 下载插件 ZIP 和对应的 SHA-256 校验文件，安装前核对版本。安装未签名的 ZIP 时，IDEA 可能提示安全警告。
 
-1.0.0 面向 IDEA 2026.1–2026.3（261–263 系列）。请启用 IDEA 的 Git 插件，并配置本机 Git。
-
-1. 准备 `GitToolBoxLite-1.0.0.zip`，无需解压。自己构建时可运行 `./scripts/dev check buildPlugin verifyPluginStructure`，安装包位于 `build/distributions/`。
+1. 下载的 ZIP 无需解压。自己构建时可运行 `./scripts/dev check buildPlugin verifyPluginStructure`，安装包位于 `build/distributions/GitToolBoxLite-1.0.1.zip`。
 2. 打开 **设置 → 插件 → 齿轮菜单 → 从磁盘安装插件**，选择 ZIP，按 IDEA 提示完成安装。
 3. 打开 **设置 → 版本控制 → GitToolBoxLite** 调整显示。插件不会定时访问远程仓库。
 
