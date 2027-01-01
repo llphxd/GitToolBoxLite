@@ -92,7 +92,7 @@ private class InlineSession(private val editor: Editor, private val project: Pro
             }
         }, this)
         app.messageBus.connect(this).subscribe(FileDocumentManagerListener.TOPIC, object : FileDocumentManagerListener {
-            override fun afterDocumentSaved(document: Document) {
+            override fun beforeDocumentSaving(document: Document) {
                 if (doc === document) app.invokeLater { refresh() }
             }
         })
